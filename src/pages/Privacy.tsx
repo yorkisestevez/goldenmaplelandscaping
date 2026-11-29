@@ -53,7 +53,7 @@ export default function Privacy() {
               We use cookies and similar technologies for essential site functionality, analytics, and marketing measurement. You can disable cookies via your browser settings; some features (forms, attribution) may not work fully if you do.
             </p>
             <p>
-              Analytics (Google Analytics and Microsoft Clarity) is on when you arrive so we can see how the site is used. Choose <strong className="text-brand-bonewhite">Decline</strong> on the cookie notice to turn it off: analytics cookies stop at once and Clarity does not load on later visits. Ad cookies (Google Ads and the Meta Pixel) are only used if you choose <strong className="text-brand-bonewhite">Accept</strong>. Your choice is saved in this browser; to change it, clear this site's data in your browser settings.
+              Analytics (Google Analytics and Microsoft Clarity) is on when you arrive so we can see how the site is used. Choose <strong className="text-brand-bonewhite">Decline</strong> on the cookie notice to turn it off: analytics cookies stop being used and Clarity does not load on later visits. Ad cookies (Google Ads and the Meta Pixel) are only used if you choose <strong className="text-brand-bonewhite">Accept</strong>. Your choice is saved in this browser; to change it, clear this site's data in your browser settings.
             </p>
 
             <h2 className="font-display text-2xl text-brand-bonewhite mt-12 mb-4">Your rights</h2>

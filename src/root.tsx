@@ -64,7 +64,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};var gmConsent=null;try{gmConsent=localStorage.getItem('gm-consent');}catch(e){}gtag('consent','default',{ad_storage:'denied',analytics_storage:gmConsent==='denied'?'denied':'granted',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});if(gmConsent==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
+              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};(function(){var c=null;try{c=localStorage.getItem('gm-consent');}catch(e){}gtag('consent','default',{ad_storage:'denied',analytics_storage:c==='denied'?'denied':'granted',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});if(c==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}})();window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
           }}
         />
         <script

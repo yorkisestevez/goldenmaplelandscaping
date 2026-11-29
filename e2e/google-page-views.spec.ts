@@ -277,12 +277,33 @@ test('Decline turns analytics off now and on the next visit, and keeps Clarity a
   await page.getByRole('button',{name:'Decline',exact:true}).click();
   await expect(page.getByRole('button',{name:'Decline',exact:true})).toHaveCount(0);
   expect((await consentCommands(page)).at(-1)).toEqual({action:'update',ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+  // This visit too: a later press and the 3 s timer must not start Clarity.
+  await page.mouse.click(10,10);
+  await page.waitForTimeout(4_000);
+  expect(seen).toEqual({clarity:0,meta:0});
 
   await page.reload({waitUntil:'domcontentloaded'});
   expect((await consentCommands(page))[0]).toEqual(expect.objectContaining({action:'default',ad_storage:'denied',analytics_storage:'denied'}));
   await page.mouse.move(10,10);
   await page.mouse.down();
   await page.mouse.up();
+  await page.waitForTimeout(4_000);
+  expect(seen).toEqual({clarity:0,meta:0});
+});
+
+test('Decline holds for the visit when the browser blocks storage',async({page})=>{
+  await optIn(page);
+  // Private modes and some in-app browsers throw on site storage.
+  await page.addInitScript(()=>{
+    const get = Storage.prototype.getItem;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.getItem = function(key:string){if(key==='gm-consent') throw new DOMException('blocked','SecurityError');return get.call(this,key);};
+    Storage.prototype.setItem = function(key:string,value:string){if(key==='gm-consent') throw new DOMException('blocked','SecurityError');return set.call(this,key,value);};
+  });
+  const seen = watchDeferred(page);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Decline',exact:true}).click();
+  await page.mouse.click(10,10);
   await page.waitForTimeout(4_000);
   expect(seen).toEqual({clarity:0,meta:0});
 });

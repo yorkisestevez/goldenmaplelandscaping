@@ -96,8 +96,12 @@ const clarityConsentFor = (choice: ConsentChoice | null) => {
   return { ad_Storage: google.ad_storage, analytics_Storage: google.analytics_storage };
 };
 
+/** The choice made on this page load, kept in memory so Decline holds when the browser blocks storage. */
+let choiceThisVisit: ConsentChoice | null = null;
+
 export function readStoredConsent(): ConsentChoice | null {
   if (!isBrowser) return null;
+  if (choiceThisVisit) return choiceThisVisit;
   try {
     const value = localStorage.getItem(CONSENT_KEY);
     if (value === 'granted' || value === 'denied') return value;
@@ -271,6 +275,7 @@ function grantAdTrackers(): void {
 export function applyConsent(choice: ConsentChoice): void {
   guardAnalytics(() => {
     if (!isBrowser) return;
+    choiceThisVisit = choice;
     try {
       localStorage.setItem(CONSENT_KEY, choice);
     } catch {
