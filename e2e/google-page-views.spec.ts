@@ -84,7 +84,8 @@ test('each navigation sends one GA4 and one Ads page_view',async({page})=>{
     const entry = (window as unknown as {dataLayer?:{0?:string;1?:string;2?:{ad_storage?:string;analytics_storage?:string}}[]}).dataLayer?.[0];
     return {command:entry?.[0],action:entry?.[1],ad:entry?.[2]?.ad_storage,analytics:entry?.[2]?.analytics_storage};
   });
-  expect(consent).toEqual({command:'consent',action:'default',ad:'denied',analytics:'denied'});
+  // No choice yet: analytics runs, ad storage waits for Accept.
+  expect(consent).toEqual({command:'consent',action:'default',ad:'denied',analytics:'granted'});
 
   // No click. The scheduler is requestIdleCallback capped at 2.5s after hydration,
   // so a slow runner may spend most of this on the document, not on the cap.
@@ -231,6 +232,78 @@ test('DeckCraft events fired before gtag.js loads still reach GA4',async({page})
   await expect.poll(()=>sent,{timeout:15_000}).toEqual(expect.arrayContaining(['deckcraft_step','deckcraft_view']));
   // Held until the tag's config, then sent after the page view.
   expect(sent.indexOf('page_view')).toBeLessThan(sent.indexOf('deckcraft_step'));
+});
+
+type Storage4 = {ad_storage?:string;analytics_storage?:string;ad_user_data?:string;ad_personalization?:string};
+
+/** Script requests for Clarity and the Meta Pixel, answered by optIn. */
+function watchDeferred(page:Page){
+  const seen = {clarity:0,meta:0};
+  page.on('request',req=>{
+    if(req.resourceType()!=='script') return;
+    if(req.url().startsWith('https://www.clarity.ms/tag/')) seen.clarity++;
+    if(req.url().includes('connect.facebook.net/') && req.url().endsWith('/fbevents.js')) seen.meta++;
+  });
+  return seen;
+}
+
+/** The Google consent commands on dataLayer, in order. */
+const consentCommands = (page:Page) => page.evaluate(()=>((window as unknown as {dataLayer?:ArrayLike<unknown>[]}).dataLayer??[])
+  .filter(entry=>entry[0]==='consent')
+  .map(entry=>({action:String(entry[1]),...(entry[2] as Storage4)})));
+
+/** The consentv2 calls queued for Clarity (its script is answered empty, so the queue stays readable). */
+const clarityConsents = (page:Page) => page.evaluate(()=>{
+  const queue = (window as unknown as {clarity?:{q?:ArrayLike<unknown>[]}}).clarity?.q??[];
+  return Array.from(queue).filter(entry=>entry[0]==='consentv2').map(entry=>entry[1] as {ad_Storage?:string;analytics_Storage?:string});
+});
+
+test('with no choice, Clarity loads with analytics on and the Meta Pixel stays off',async({page})=>{
+  await optIn(page);
+  const seen = watchDeferred(page);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('button',{name:'Decline',exact:true})).toBeVisible();
+  // Past the 3 s deferred-tracker timer, without touching the banner.
+  await expect.poll(()=>seen.clarity,{timeout:12_000}).toBe(1);
+  await page.waitForTimeout(1_000);
+  expect(seen.meta).toBe(0);
+  expect(await clarityConsents(page)).toEqual([{ad_Storage:'denied',analytics_Storage:'granted'}]);
+});
+
+test('Decline turns analytics off now and on the next visit, and keeps Clarity away',async({page})=>{
+  await optIn(page);
+  const seen = watchDeferred(page);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Decline',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Decline',exact:true})).toHaveCount(0);
+  expect((await consentCommands(page)).at(-1)).toEqual({action:'update',ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+
+  await page.reload({waitUntil:'domcontentloaded'});
+  expect((await consentCommands(page))[0]).toEqual(expect.objectContaining({action:'default',ad_storage:'denied',analytics_storage:'denied'}));
+  await page.mouse.move(10,10);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(4_000);
+  expect(seen).toEqual({clarity:0,meta:0});
+});
+
+test('Decline after Clarity has loaded tells Clarity to stop storing',async({page})=>{
+  await optIn(page);
+  const seen = watchDeferred(page);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await expect.poll(()=>seen.clarity,{timeout:12_000}).toBe(1);
+  await page.getByRole('button',{name:'Decline',exact:true}).click();
+  expect((await clarityConsents(page)).at(-1)).toEqual({ad_Storage:'denied',analytics_Storage:'denied'});
+});
+
+test('Accept turns on ad storage, Clarity and the Meta Pixel',async({page})=>{
+  await optIn(page);
+  const seen = watchDeferred(page);
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Accept',exact:true}).click();
+  expect((await consentCommands(page)).at(-1)).toEqual({action:'update',ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});
+  await expect.poll(()=>seen,{timeout:12_000}).toEqual({clarity:1,meta:1});
+  expect((await clarityConsents(page)).at(-1)).toEqual({ad_Storage:'granted',analytics_Storage:'granted'});
 });
 
 test('our own automated runs load no tags and send nothing',async({page})=>{

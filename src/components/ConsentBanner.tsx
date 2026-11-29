@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { applyConsent, readStoredConsent, type ConsentChoice } from '../utils/analytics';
+import { applyConsent, CONSENT_BANNER_CLASS, readStoredConsent, type ConsentChoice } from '../utils/analytics';
 
 /**
- * Accept / decline for Google Consent Mode v2. Ontario visitors get a simple
- * choice. The banner is fixed so it does not shift page content. A stored
- * choice is applied in the document head before gtag config; this only shows
- * when there is no choice yet.
+ * Notice with a choice. Analytics runs until the visitor declines; Accept also
+ * allows ad cookies. The banner is fixed so it does not shift page content. A
+ * stored choice is applied in the document head before gtag config; this only
+ * shows when there is no choice yet.
  */
 export function ConsentBanner() {
   const [open, setOpen] = useState(false);
@@ -28,12 +28,12 @@ export function ConsentBanner() {
 
   return (
     <div
-      className="gm-consent"
+      className={CONSENT_BANNER_CLASS}
       role="dialog"
       aria-labelledby="gm-consent-title"
     >
       <p id="gm-consent-title">
-        Cookies measure visits and ads.{' '}
+        We measure visits to improve this site. Ad cookies only if you accept.{' '}
         <Link to="/privacy">Privacy</Link>
       </p>
       <div className="gm-consent-actions">
