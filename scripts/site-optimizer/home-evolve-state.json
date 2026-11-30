@@ -1,8 +1,39 @@
 {
   "dryRunsRemaining": 0,
-  "lastWeekEnding": "2026-11-22",
+  "lastWeekEnding": "2026-11-29",
   "nextArm": 2,
-  "segments": {},
+  "segments": {
+    "default": {
+      "tested": [
+        "instant-estimate>selected-work>process>services>founder>pain-points>why>reviews>instagram>faq>buyers-guide>final-cta"
+      ],
+      "test": null
+    },
+    "patios": {
+      "tested": [
+        "instant-estimate>selected-work>process>services>founder>pain-points>why>reviews>instagram>faq>buyers-guide>final-cta"
+      ],
+      "test": null
+    },
+    "decks": {
+      "tested": [
+        "instant-estimate>selected-work>process>services>founder>pain-points>why>reviews>instagram>faq>buyers-guide>final-cta"
+      ],
+      "test": null
+    },
+    "walls": {
+      "tested": [
+        "instant-estimate>selected-work>process>services>founder>pain-points>why>reviews>instagram>faq>buyers-guide>final-cta"
+      ],
+      "test": null
+    },
+    "driveways": {
+      "tested": [
+        "instant-estimate>selected-work>process>services>founder>pain-points>why>reviews>instagram>faq>buyers-guide>final-cta"
+      ],
+      "test": null
+    }
+  },
   "log": [
     {
       "weekEnding": "2026-11-15",
@@ -58,6 +89,36 @@
           "segment": "walls",
           "action": "idle",
           "detail": "0 views this week; a test needs 60"
+        },
+        {
+          "segment": "driveways",
+          "action": "idle",
+          "detail": "0 views this week; a test needs 60"
+        }
+      ]
+    },
+    {
+      "weekEnding": "2026-11-29",
+      "actions": [
+        {
+          "segment": "default",
+          "action": "idle",
+          "detail": "3 views this week; a test needs 60"
+        },
+        {
+          "segment": "patios",
+          "action": "idle",
+          "detail": "0 views this week; a test needs 60"
+        },
+        {
+          "segment": "decks",
+          "action": "idle",
+          "detail": "0 views this week; a test needs 60"
+        },
+        {
+          "segment": "walls",
+          "action": "idle",
+          "detail": "2 views this week; a test needs 60"
         },
         {
           "segment": "driveways",

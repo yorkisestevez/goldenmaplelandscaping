@@ -1,5 +1,5 @@
 {
-  "lastRunAt": "2026-11-23T13:24:59.593Z",
+  "lastRunAt": "2026-11-30T13:27:12.160Z",
   "history": [
     {
       "at": "2026-09-02T11:41:20.325Z",
@@ -871,6 +871,61 @@
         "The 2026-11-21 contact submission: real person or bot",
         "generate_lead and estimator_step next week; two weeks at 0 with 30 sessions is worth a manual form test",
         "Homepage evolution now live (dryRunsRemaining 0); default segment at 7 views/week will stay idle",
+        "CRM ingest vs Netlify ham"
+      ]
+    },
+    {
+      "at": "2026-11-30T13:27:12.160Z",
+      "mode": "optimize",
+      "outcome": "noop",
+      "findings": [
+        {
+          "pri": "P0",
+          "what": "Live: /, /cost-estimator/, /contact/, /book/, /sitemap.xml all 200 (0.34-0.54s). Prod sweep (1440 viewport, innerWidth 1440) on /, /cost-estimator/, /contact/, /resources/winter-damage-prevention-interlocking/, /locations/innisfil/, /book/, /portfolio/: 0 console/page errors, 37 images all 200 via in-page fetch. Tracking: after PR #245 the IDs moved to analytics-CKeiAkLK.js (GA4+Ads also in root); all 4 present. Sitemap 160 URLs, 0 without trailing slash.",
+          "decision": "no change, green"
+        },
+        {
+          "pri": "P0",
+          "what": "estimator-e2e 42/42 on dev :3011 (listener confirmed by CommandLine; killed, 0 survivors); contrast audit 0 critical across 6 states. lint/build not run: no code change this run.",
+          "decision": "no change, green"
+        },
+        {
+          "pri": "P1",
+          "what": "GA4 week 11-23..11-29 vs prior: sessions 23 vs 29, page_view 38 vs 49, estimator_step 12 vs 3 (1 reached 7_result), estimator_detail 4 vs 0, cta_click 0 vs 2, generate_lead 0 vs 0, booking_step 0. Caveat: GA4 was consent-blinded from 10-08 until PR #245 went live 11-30, so every GA4 count this week is consenters only.",
+          "decision": "no change: no cliff, and the counts are undercounted by a known measurement fault that is fixed as of today; next week is the first clean read"
+        },
+        {
+          "pri": "P1",
+          "what": "Netlify ham: contact 24 lifetime, 0 new this week. guide-download got its first ever submission 2026-11-23T13:26Z with every behavior field empty (JS-less POST signature) and no message. estimate-request 9, none in 28 days; other forms 0.",
+          "decision": "no change; guide-download entry looks like a bot, not counted as a lead"
+        },
+        {
+          "pri": "P2",
+          "what": "/book fourth week: 11 sessions landing from m.facebook.com, 0 booking_step (consent-blinded). Production still serves pt-48. PR #241 still OPEN, CLEAN, lint passing.",
+          "decision": "NOT MERGED and not attempted: the session permission classifier refused the optimizer merging it on 11-16 and 11-23; not retried. Left for Yorkis to merge or close."
+        },
+        {
+          "pri": "P2",
+          "what": "Backlog 1, 2, 5 done; 3 retired; 4 (result-page length) still no evidence: 1 result-step view.",
+          "decision": "no change"
+        },
+        {
+          "pri": "INFO",
+          "what": "CRM leads read-only: 15 rows lifetime, newest 2026-08-13, 0 in 7 days. Unchanged.",
+          "decision": "outside authority; reported"
+        },
+        {
+          "pri": "3b",
+          "what": "Homepage evolution APPLIED (week ending 2026-11-29, dryRunsRemaining 0): all 5 segments idle; default/a 3 views 0 acts 0 leads, walls/a 2 views; a test needs 60 views. changed:false.",
+          "decision": "state file committed with this heartbeat"
+        }
+      ],
+      "changes": [],
+      "watch": [
+        "First clean GA4 week after PR #245 (consent fix live 11-30): re-baseline sessions, estimator_step, generate_lead, booking_step",
+        "PR #241 still open; after a merge check /book/ HTML for pt-28 md:pt-48",
+        "/book Facebook traffic booking_step once measurement is unblinded",
+        "guide-download bot submissions",
         "CRM ingest vs Netlify ham"
       ]
     }
