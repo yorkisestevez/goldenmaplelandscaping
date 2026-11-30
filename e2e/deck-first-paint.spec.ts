@@ -8,10 +8,10 @@ import {test,expect,type BrowserContext} from '@playwright/test';
  * before those land. Boxes are compared with the same run's first paint, never fixed pixels (CI's fonts differ); fonts and
  * trackers are stubbed, and nothing here draws WebGL.
  */
-const PIECES=/\/assets\/(PreviewPanel|ArchitectShortcuts|PlanToolPicker|PlanEditingWorkspace|DimensionsStep|EasyEditTools)-/;
+const PIECES=/\/assets\/(PreviewPanel|ArchitectShortcuts|PlanToolPicker|PlanEditingWorkspace|DimensionsStep|EasyEditTools|NextShell)-/;
 /** First-painted nodes that must survive hydration, and whether their height must hold too (the drawing's own height
- *  includes what is below the fold). */
-const KEPT:[string,boolean][]=[['#deck-live-preview',false],['.dd-drawing-focus-toggle',true],['section.dd-simple-tools',true],['.dd-canvas>.dd-plan-viewport',true],['.dd-plan-navigation',true],['#dd-section-deck-body>:first-child',false]];
+ *  includes what is below the fold). The page is prerendered in the new look: its top bar, rail and price pill. */
+const KEPT:[string,boolean][]=[['#deck-live-preview',false],['.dd-next-top',true],['.dd-next-rail',true],['.dd-next-price',true],['section.dd-simple-tools',true],['.dd-canvas>.dd-plan-viewport',true],['.dd-plan-navigation',true]];
 
 async function slowLoad(context:BrowserContext){
  await context.addInitScript('window.__name=(target,value)=>target;');
@@ -40,10 +40,13 @@ async function slowLoad(context:BrowserContext){
  },KEPT);
 }
 
-for(const phone of [false,true])test(`the prerendered designer hydrates in place and nothing moves after the first paint ${phone?'@phone':''}`,async({page,context})=>{
+for(const phone of [false,true])test(`the prerendered designer hydrates in place and nothing moves after the first paint${phone?' @phone':''}`,async({page,context})=>{
  await page.setViewportSize(phone?{width:390,height:844}:{width:1440,height:900});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await slowLoad(context);
+ // The prerendered plan's hydration is the subject: without WebGL a desktop stays on it rather than handing over to 3D
+ // once the viewer loads (deck-open-3d.spec.ts checks that hand-over moves nothing either).
+ await context.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,kind:string,...rest:unknown[]){return /webgl/.test(kind)?null:(get as any).call(this,kind,...rest);} as typeof get;});
  await page.goto('/deck-designer/');
  // Settled: the design is ready, and the job bar and the plan's handles (mounted after hydration, the last to land) are in.
  await expect.poll(()=>page.evaluate(()=>(window as any).deckcraft?.read().ready??false),{timeout:30_000}).toBe(true);
@@ -56,21 +59,4 @@ for(const phone of [false,true])test(`the prerendered designer hydrates in place
  const shift=await page.evaluate(()=>(window as any).__shift);
  expect(shift.total,shift.sources.join('\n')).toBeLessThanOrEqual(0.005);
  expect(errors).toEqual([]);
-});
-
-test('the cost estimator opens the whole designer at once, never piece by piece',async({page,context})=>{
- await page.setViewportSize({width:1440,height:900});
- await slowLoad(context);
- // The studio is drawn on the client (the estimator prerenders as its wizard). Its loading screen stays until the drawing can
- // show whole: the drawing never appears as its fallback, or without its ribbon, plan and Project controls. Errors count
- // from the studio's opening on: the estimator's own wizard hydrates before that and is not this test's subject (on CI's
- // slowed load it reports a hydration mismatch, React #418, before the studio opens).
- await context.addInitScript(()=>{const w=window as any,seen={fallback:false,partial:false},has=(s:string)=>!!document.querySelector(s);w.__studio=seen;w.__studioErrors=[];
-  let open=false;addEventListener('error',e=>{if(open)w.__studioErrors.push(String(e.message).slice(0,200));});
-  new MutationObserver(()=>{if(!open&&(has('#deck-live-preview')||[...document.querySelectorAll('[role=status]')].some(n=>/Opening the 3D deck designer/.test(n.textContent??''))))open=true;if(has('.dd-preview[role=status]'))seen.fallback=true;if(has('#deck-live-preview')&&!['section.dd-simple-tools','.dd-canvas>.dd-plan-viewport','.dd-drawing-focus-toggle'].every(has))seen.partial=true;}).observe(document,{childList:true,subtree:true});});
- await page.goto('/cost-estimator/?studio=deck');
- await expect(page.locator('section.dd-simple-tools')).toBeVisible({timeout:30_000});
- await expect(page.locator('.dd-plan-stage>.dd-plan-editor')).toBeAttached();
- expect(await page.evaluate(()=>(window as any).__studio)).toEqual({fallback:false,partial:false});
- expect(await page.evaluate(()=>(window as any).__studioErrors)).toEqual([]);
 });

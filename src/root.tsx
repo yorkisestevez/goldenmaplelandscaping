@@ -17,6 +17,7 @@ import './index.css';
 import SiteChrome from './components/Layout';
 import { initAnalytics, trackPageView } from './utils/analytics';
 import { onInteractOrIdle } from './utils/defer';
+import { refreshIntent } from './components/home/intentStore';
 import { initAttributionCapture } from './utils/utmCapture';
 import { initBehaviorCapture } from './utils/behavior';
 import { siteGraph } from './utils/schema';
@@ -34,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta name="theme-color" content="#F7F5F0" />
+        <meta name="theme-color" content="#F2EEE5" />
         <meta name="msvalidate.01" content="F7FE7E3677ED01FC13ECAF1154E928B8" />
         {gscToken ? <meta name="google-site-verification" content={gscToken} /> : null}
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -51,18 +52,19 @@ export function Layout({ children }: { children: ReactNode }) {
         <noscript>
           <link
             rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600&display=swap"
+            href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=DM+Sans:wght@300..600&display=swap"
           />
         </noscript>
         <Meta />
         <Links />
-        {/* Consent Mode before any Google tag. gtag.js for G-1BRTV91W3Z and
+        {/* Consent Mode before any Google tag: analytics on unless declined, ad
+            storage only after Accept (utils/analytics.ts). gtag.js for G-1BRTV91W3Z and
             AW-10839158941 is not in this head: it loads on the first input or
             browser idle, within about 2.5s. The ids stay in this HTML for tag scanners. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};gtag('consent','default',{ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});try{if(localStorage.getItem('gm-consent')==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}}catch(e){}window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
+              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};(function(){var c=null;try{c=localStorage.getItem('gm-consent');}catch(e){}gtag('consent','default',{ad_storage:'denied',analytics_storage:c==='denied'?'denied':'granted',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});if(c==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}})();window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
           }}
         />
         <script
@@ -97,7 +99,7 @@ export default function App() {
       link.id = 'gm-fonts';
       link.rel = 'stylesheet';
       link.href =
-        'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@300;400;500;600&display=swap';
+        'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=DM+Sans:wght@300..600&display=swap';
       document.head.appendChild(link);
     }, 8000);
   }, []);
@@ -110,6 +112,8 @@ export default function App() {
     } catch {
       /* A tracker must not take the page down. */
     }
+    // After the page view is on the session trail, so the homepage knows the visitor's interest next time it opens.
+    refreshIntent();
   }, [location.pathname, location.search]);
 
   // The deck designer stays chrome-less. The cost estimator uses the site

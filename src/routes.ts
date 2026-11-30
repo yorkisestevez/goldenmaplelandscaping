@@ -23,12 +23,14 @@ export default [
   route('services/porcelain-patios-barrie', 'pages/services/barrie/PorcelainPatios.tsx'),
   route('services/outdoor-kitchens-barrie', 'pages/services/barrie/OutdoorKitchens.tsx'),
   route('services/front-entrance-landscaping-barrie', 'pages/services/barrie/FrontEntranceLandscaping.tsx'),
+  route('services/landscape-maintenance-barrie', 'pages/services/barrie/LandscapeMaintenance.tsx'),
   route('services/seasonal-cleanup-barrie', 'pages/services/barrie/SeasonalCleanup.tsx'),
   route('services/:slug', 'pages/services/ServiceLocation.tsx'),
 
   // Core pages
   route('about', 'pages/About.tsx'),
   route('about/yorkis-estevez', 'pages/AuthorProfile.tsx'),
+  route('faq', 'pages/Faq.tsx'),
   route('service-areas', 'pages/ServiceAreas.tsx'),
   route('portfolio', 'pages/Portfolio.tsx'),
   route('portfolio/:slug', 'pages/ProjectDetail.tsx'),
@@ -52,7 +54,10 @@ export default [
   // Lead / cost
   route('buyers-guide', 'pages/BuyersGuide.tsx'),
   route('cost-estimator', 'pages/CostEstimator.tsx'),
-  route('deck-designer', 'pages/DeckDesigner.tsx'),
+  // The 3D deck designer is the owner's private tool (owner decision 2026-11-11: "local only"). netlify.toml builds the
+  // live site with GM_DECKCRAFT_ROUTE=off, so production has no /deck-designer page and ships none of its code;
+  // `npm run dev`, local builds and the DeckCraft e2e build keep it. Visitors price decks in the cost estimator.
+  ...(process.env.GM_DECKCRAFT_ROUTE !== 'off' ? [route('deck-designer', 'pages/DeckDesigner.tsx')] : []),
   route('cost-guide', 'pages/CostGuide.tsx'),
   route('cost-guide/thank-you', 'pages/CostGuideThankYou.tsx'),
   route('book', 'pages/Book.tsx'),
@@ -115,7 +120,15 @@ export default [
   route('resources/best-pavers-ontario-winters', 'pages/blog/BestPaversOntarioWinters.tsx'),
   route('resources/front-steps-heaving-barrie', 'pages/blog/FrontStepsHeavingBarrie.tsx'),
   route('resources/geogrid-retaining-wall-explained', 'pages/blog/GeogridRetainingWallExplained.tsx'),
-
+        route('resources/outdoor-kitchen-gas-electrical-ontario', 'pages/blog/OutdoorKitchenGasElectricalOntario.tsx'),
+  // BEGIN PORCELAIN PUBLICATION
+  route('resources/before-you-buy-porcelain-for-your-patio-settle-these-five-details', 'pages/blog/porcelain-scheduled/before-you-buy-porcelain-for-your-patio-settle-these-five-details.tsx'),
+  route('resources/a-porcelain-installation-brief-your-trade-partner-can-actually-price', 'pages/blog/porcelain-scheduled/a-porcelain-installation-brief-your-trade-partner-can-actually-price.tsx'),
+  // END PORCELAIN PUBLICATION
+  route('resources/porcelain-vs-concrete-pavers-barrie', 'pages/blog/PorcelainVsConcretePaversBarrie.tsx'),
+    route('resources/retaining-wall-permit-barrie', 'pages/blog/RetainingWallPermitBarrie.tsx'),
+  route('resources/patio-heater-vs-firepit-vs-fireplace', 'pages/blog/PatioHeaterVsFirepitVsFireplace.tsx'),
+  
   // Locations
   route('locations/barrie', 'pages/locations/Barrie.tsx'),
   route('locations/innisfil', 'pages/locations/Innisfil.tsx'),

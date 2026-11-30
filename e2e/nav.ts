@@ -31,19 +31,106 @@ export async function savedJobLibrary(page:Page){
   return storedProjectJson(page,'jobs');
 }
 
-/** Canvas-first drawing focus hides the task menus; "All options" shows them. Designer Mode has no drawing focus. */
-export async function showProjectControls(page:Page){
-  if(await page.locator('.deck-designer[data-pro]').count())return;
-  const toggle=page.locator('.dd-drawing-focus-toggle');
-  await expect(toggle).toBeVisible();
-  if(await toggle.getAttribute('aria-pressed')==='true')await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed','false');
+/** Which screens the page shows (docs/deckcraft/ui-redesign-2026-10/PLAN.md): the homeowner page is the new look and
+ * Designer Mode the CAD workspace; the cost estimator's studio keeps the older screens (tabs, header, price bar). */
+const designReady=(page:Page)=>expect.poll(()=>page.evaluate(()=>(window as {deckcraft?:{read():{ready:boolean}}}).deckcraft?.read().ready??false),{timeout:60_000}).toBe(true);
+export const isNextUi=async(page:Page)=>{await designReady(page);return (await page.locator('.deck-designer[data-ui="next"]').count())>0;};
+const isCad=async(page:Page)=>{await designReady(page);return (await page.locator('.deck-designer[data-ui="cad"]').count())>0;};
+
+/** The file menu's opener: the classic "Files" summary, or the new look's icon-only one. */
+export const filesSummary=(page:Page)=>page.locator('details.dd-workspace-files>summary').first();
+
+/** Shows a sheet. A phone in the new look keeps Framing in the file menu ("Framing view"). */
+export async function showSheet(page:Page,name:'Plan'|'3D'|'Framing'){
+  const tab=page.getByRole('tablist',{name:'Drawing sheets'}).getByRole('tab',{name,exact:true});
+  if(name==='Framing'&&await isNextUi(page)&&!await tab.isVisible()){
+    const menu=page.locator('details.dd-workspace-files');
+    if(!await menu.evaluate(el=>(el as HTMLDetailsElement).open))await filesSummary(page).click();
+    await page.getByRole('button',{name:'Framing view',exact:true}).click();
+    await expect.poll(()=>page.evaluate(()=>(window as {deckcraft?:{read():{view:string}}}).deckcraft?.read().view)).toBe('drawing');
+    return;
+  }
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected','true');
 }
 
-/** The ribbon tab of each plan tool; Designer Mode's ribbon uses the same tab names. Select parts is a Designer Mode tool. */
+/** A desktop opens in 3D (deck-open-3d.spec.ts). Tests written for the plan start there, as the page did before: picking
+ * the Plan sheet also counts as the visitor starting, so a 3D view that loads afterwards does not take over. Phones and
+ * narrow windows open on the plan already. */
+export async function startOnPlan(page:Page){
+  await designReady(page);
+  if((page.viewportSize()?.width??0)>800)await showSheet(page,'Plan');
+  await expect(page.locator('.dd-canvas>:is(.dd-plan-viewport,.dd-site-plan)').first()).toBeVisible();
+}
+
+/** The new look's five rail groups. */
+export const railGroups=(page:Page)=>page.getByRole('navigation',{name:'Design groups'});
+
+/** The priced subtotal: the classic price bar's status, or the new look's price pill. */
+export const pricedSubtotal=(page:Page)=>page.getByRole('region',{name:'Live price'}).locator('[aria-label="Priced subtotal"],.dd-next-total>strong').first();
+
+/** Opens the price schedule: from the classic price bar, or from the new look's quote (the price pill opens it). */
+export async function openPriceSchedule(page:Page){
+  if(await isNextUi(page)){
+    await openNextGroup(page,'Price & send');
+    await page.locator('#dd-home-panel').getByRole('button',{name:'Price schedule',exact:true}).click();
+  }else await page.getByRole('region',{name:'Live price'}).getByRole('button',{name:'Price schedule',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Price schedule'})).toBeVisible();
+}
+
+/** The homeowner's controls: the classic page's four tabs, or the new look's rail. Designer Mode keeps its own menus. */
+export async function showProjectControls(page:Page){
+  if(await page.locator('.deck-designer[data-pro]').count())return;
+  await expect(await isNextUi(page)?railGroups(page):homeTabs(page)).toBeVisible();
+}
+
+/** The homeowner's four tabs. */
+export const homeTabs=(page:Page)=>page.getByRole('tablist',{name:'Design',exact:true});
+
+/** Opens one of the homeowner's four tabs (a tab other than Draw also opens its panel). A design still loading (a share
+ * link) puts the page back on Draw, and an open Files menu covers the tabs, so it waits for the one and closes the other. */
+export async function openHomeTab(page:Page,name:'Draw'|'Materials'|'Extras'|'Price & send'){
+  await expect.poll(()=>page.evaluate(()=>(window as {deckcraft?:{read():{ready:boolean}}}).deckcraft?.read().ready??false),{timeout:60_000}).toBe(true);
+  const files=page.locator('details.dd-workspace-files[open]');
+  if(await files.count())await files.locator(':scope>summary').click();
+  if(await isNextUi(page))return openNextGroup(page,name);
+  const tab=homeTabs(page).getByRole('tab',{name,exact:true});
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected','true');
+  // The panel loads on demand: wait for it, so a caller that puts it away does not race it.
+  if(name!=='Draw')await expect(page.locator('#dd-home-panel')).toBeVisible();
+}
+
+/** The new look's counterpart of a classic tab: Draw puts any open panel away (the plan shows every tool), Materials opens
+ * Boards, Extras opens Extras and Price & send opens the quote from the price pill. */
+async function openNextGroup(page:Page,name:'Draw'|'Materials'|'Extras'|'Price & send'){
+  const panel=page.locator('#dd-home-panel');
+  if(name==='Draw'){
+    const open=railGroups(page).locator('button[aria-pressed="true"]');
+    if(await open.count())await open.click();
+    else if(await page.locator('.dd-next-total[aria-expanded="true"]').count())await page.locator('.dd-next-total').click();
+    await expect(panel).toBeHidden();
+    return;
+  }
+  const opener=name==='Price & send'?page.locator('.dd-next-total'):railGroups(page).getByRole('button',{name:name==='Materials'?'Boards':'Extras',exact:true});
+  if(await opener.getAttribute(name==='Price & send'?'aria-expanded':'aria-pressed')!=='true')await opener.click();
+  await expect(panel).toBeVisible();
+}
+
+/** The homeowner tab that shows each plan tool (designer/homeTabs.ts). Select parts is a Designer Mode tool. */
+const HOME_TOOL_TABS:Record<string,'Draw'|'Materials'|'Extras'>={
+  'Deck size':'Draw','Shape & points':'Draw','Stairs':'Draw','House':'Draw','Rails & screens':'Draw',
+  'Landscape':'Extras','Patios & walls':'Extras','Board layout':'Materials','Inlays':'Materials',
+};
+
+/** Designer Mode's ribbon tab of each plan tool: the classic Pro ribbon, and the CAD workspace's (slice S4). */
 const PLAN_TABS:Record<string,string>={
   'Deck size':'Building','Shape & points':'Building','Stairs':'Building','House':'Building','Rails & screens':'Building',
   'Landscape':'Landscape','Patios & walls':'Landscape','Board layout':'Materials','Inlays':'Materials','Select parts':'Main',
+};
+const CAD_TABS:Record<string,string>={
+  'Deck size':'Deck','Shape & points':'Deck','Board layout':'Deck','Inlays':'Deck','Stairs':'Stairs & rails','Rails & screens':'Stairs & rails',
+  'House':'House','Landscape':'Yard','Patios & walls':'Yard','Select parts':'Home',
 };
 
 /** Opens Designer Mode, which keeps the contractor tools the homeowner page leaves out. */
@@ -63,39 +150,67 @@ export async function proMenu(page:Page,menu:string,item:string|RegExp){
 async function pickProTool(page:Page,name:string){
   const quick=page.getByRole('group',{name:'Quick tools'}).getByRole('button',{name,exact:true});
   const button=await quick.count()?quick:page.locator('#dd-pro-ribbon-panel').getByRole('button',{name,exact:true});
-  if(button!==quick&&!await button.isVisible())await page.getByRole('tablist',{name:'Ribbon tabs'}).getByRole('tab',{name:PLAN_TABS[name]??'Building',exact:true}).click();
+  if(button!==quick&&!await button.isVisible()){const tabs=await isCad(page)?CAD_TABS:PLAN_TABS;await page.getByRole('tablist',{name:'Ribbon tabs'}).getByRole('tab',{name:tabs[name]??Object.values(tabs)[0],exact:true}).click();}
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed','true');
   return button;
 }
 
-/** The design inspector is a dialog over the drawing. Plan tools underneath it are not clickable until it is dismissed. */
+/** On phones the homeowner's tab panel is a drawer over the foot of the screen, so it is put away before using the plan.
+ * A desktop docks it beside the drawing, where it stays. */
 export async function dismissDesignInspector(page:Page){
-  const inspector=page.getByRole('dialog',{name:'Design inspector',exact:true});
-  if(await inspector.isVisible()){
-    await inspector.getByRole('button',{name:'Done · back to drawing',exact:true}).click();
-    await expect(inspector).toBeHidden();
+  const panel=page.locator('#dd-home-panel');
+  if((page.viewportSize()?.width??1280)<=800&&await panel.isVisible()){
+    await panel.getByRole('button',{name:'Hide panel',exact:true}).click();
+    await expect(panel).toBeHidden();
   }
 }
 
-/** Picks a plan tool, opening its category tab when that radio is not on the current ribbon. */
+/** The section id of each section (designer/sections.ts). */
+const SECTION_IDS:Record<string,string>={
+  'Deck shape & size':'deck','House':'house','Stairs & railings':'stairs','Boards & finish':'boards','Lighting':'lighting',
+  'Privacy, skirting & extras':'extras','Backyard':'backyard','Site & foundation':'site','Proposal & files':'proposal',
+};
+
+/** Brings a section's tab and panel forward the way a link to it does (the agent's `section.open`), leaving the view as it
+ * is. Picking Materials or Extras opens the 3D view, which CI's software WebGL draws slowly and which crowds out the work a
+ * test is about; the tabs' own tests pick them (deck-home-tabs.spec.ts). */
+async function revealSection(page:Page,id:string){
+  await expect.poll(()=>page.evaluate(()=>(window as {deckcraft?:{read():{ready:boolean}}}).deckcraft?.read().ready??false),{timeout:60_000}).toBe(true);
+  const result=await page.evaluate(section=>(window as unknown as {deckcraft:{execute(r:unknown):Promise<{ok:boolean}>}}).deckcraft.execute({id:`nav-${section}-${Date.now()}`,commands:[{type:'section.open',section}]}),id);
+  expect(result.ok,JSON.stringify(result)).toBe(true);
+  await expect(page.locator('#dd-home-panel')).toBeVisible();
+}
+
+/** Shows a homeowner tab's plan tools: Draw from its tab; Materials and Extras brought forward as a link does, so the view
+ * stays as it is; then the plan sheet when another view is showing. */
+export async function showTabTools(page:Page,tab:'Draw'|'Materials'|'Extras'){
+  // The new look's plan shows every tool whatever is open.
+  if(!await isNextUi(page)){if(tab==='Draw')await openHomeTab(page,'Draw');else await revealSection(page,tab==='Materials'?'boards':'lighting');}
+  if(!await page.getByRole('radiogroup',{name:'Plan tools'}).isVisible())await page.getByRole('tablist',{name:'Drawing sheets'}).getByRole('tab',{name:'Plan',exact:true}).click();
+}
+
+/** Picks a plan tool, showing its tab's tools first when they are not on screen. */
 export async function pickPlanTool(page:Page,name:string){
   if(await page.locator('.deck-designer[data-pro]').count())return pickProTool(page,name);
-  await dismissDesignInspector(page);
   const radio=page.getByRole('radio',{name,exact:true});
-  if(!await radio.isVisible()){
-    const tab=PLAN_TABS[name]??'Building';
-    await page.getByRole('tablist',{name:'Tool categories'}).getByRole('tab',{name:tab,exact:true}).click();
-  }
+  if(!await radio.isVisible())await showTabTools(page,HOME_TOOL_TABS[name]??'Draw');
+  await dismissDesignInspector(page);
   await radio.click();
   await expect(radio).toHaveAttribute('aria-checked','true');
+  // A phone in the new look keeps a tool's own controls in the "Drawing controls" card, which stays shut so the plan is
+  // clear; a visitor opens it to use them. Deck size, Stairs and House work on the plan itself.
+  if(!['Deck size','Stairs','House'].includes(name)&&(page.viewportSize()?.width??1280)<=800&&await isNextUi(page)){
+    const dock=page.locator('details.dd-selection-inspector');
+    if(await dock.count()&&!await dock.evaluate(el=>(el as HTMLDetailsElement).open))await dock.locator(':scope>summary').click();
+  }
   return radio;
 }
 
-const TASK_GROUPS:Record<string,string>={
-  'Deck shape & size':'Design','House':'Design','Boards & finish':'Design','Stairs & railings':'Design','Lighting':'Design',
-  'Privacy, skirting & extras':'Build & landscape','Site & foundation':'Build & landscape','Backyard':'Build & landscape',
-  'Proposal & files':'Your project',
+/** The homeowner tab whose panel holds each section (designer/homeTabs.ts). */
+const SECTION_TABS:Record<string,'Draw'|'Materials'|'Extras'|'Price & send'>={
+  'Deck shape & size':'Draw','House':'Draw','Stairs & railings':'Draw','Boards & finish':'Materials',
+  'Lighting':'Extras','Privacy, skirting & extras':'Extras','Backyard':'Extras','Site & foundation':'Price & send','Proposal & files':'Price & send',
 };
 
 /** Opens Sketch. The plan-tool button is the homeowner path; Pro keeps the same dialog under Tools. */
@@ -134,16 +249,21 @@ export async function closeSketchMeasurements(page:Page){
   await expect(inspector).toHaveJSProperty('open',false);
 }
 
-/** Opens a design-task section from its menu. The menu closes after the choice, and the inspector dialog covers that menu until it is dismissed. */
+/** Opens a section in its tab's panel, then makes sure its row is expanded. Draw's panel opens from "Deck settings"; the
+ * other tabs' sections open as a link opens them, so the view stays as it is. */
 export async function openDesignTask(page:Page,name:string){
-  await dismissDesignInspector(page);
-  await showProjectControls(page);
-  const nav=page.getByRole('navigation',{name:'Design tasks'});
-  const button=nav.getByRole('button',{name,exact:true});
-  if(!await button.isVisible()){
-    const group=TASK_GROUPS[name];
-    if(!group)throw Error(`No design-task menu for ${name}`);
-    await nav.locator('summary').filter({hasText:new RegExp(`^${group}$`)}).click();
+  const tab=SECTION_TABS[name];
+  if(!tab)throw Error(`No homeowner tab holds ${name}`);
+  const panel=page.locator('#dd-home-panel'),next=await isNextUi(page);
+  const drawOpen=!next&&await homeTabs(page).getByRole('tab',{name:'Draw',exact:true}).getAttribute('aria-selected')==='true';
+  // The new look opens every section the way a link does: its group's panel, the section's row.
+  if(next||tab!=='Draw')await revealSection(page,SECTION_IDS[name]);
+  else if(!drawOpen||!await panel.isVisible()){
+    await openHomeTab(page,'Draw');
+    await page.getByRole('button',{name:'Deck settings',exact:true}).click();
   }
-  await button.click();
+  const row=panel.locator('.dd-home-row').filter({has:page.locator('strong').getByText(name,{exact:true})});
+  await expect(row).toBeVisible();
+  if(await row.getAttribute('aria-expanded')!=='true')await row.click();
+  await expect(row).toHaveAttribute('aria-expanded','true');
 }

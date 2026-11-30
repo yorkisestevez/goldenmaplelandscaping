@@ -1,4 +1,5 @@
-import { underPath } from '../utils/trailingSlash';
+import { samePath, underPath } from '../utils/trailingSlash';
+import { LANDSCAPE_MAINTENANCE } from './business';
 import type { QuickProject } from './sophieQuoteOptions';
 
 /** Sophie's one proactive nudge per session: a page-aware line beside the launcher. Copy stays
@@ -39,7 +40,7 @@ const PROJECT_LINES: Record<QuickProject, string> = {
   patio: "Our estimator prices a patio's dig-out, base, pavers, labour and disposal. Give me a rough size and your town for your range.",
   walkway: "Our estimator prices a walkway's dig-out, base, pavers, labour and disposal. Give me a rough size and your town for your range.",
   wall: "Our estimator prices a retaining wall by its length and height. Give me a rough length and your town for your planning range.",
-  deck: "Decks are priced in our deck designer. Give me a rough size and I'll open it at that size for you.",
+  deck: "Decks are priced in our deck estimator. Give me a rough size and I'll open it at that size for you.",
   full: "For a full backyard (patio, wall and lighting), give me a rough patio size and your town and I'll pull a planning range.",
 };
 
@@ -51,6 +52,9 @@ export function pickTeaser(pathname: string): Teaser | null {
   const path = normalize(pathname);
   // underPath, not quoted comparisons: the build rewrites quoted paths here to their slashed form (utils/trailingSlash.ts).
   if (SUPPRESSED.some((p) => underPath(path, p))) return null;
+  if (samePath(path, LANDSCAPE_MAINTENANCE.path)) {
+    return { key: 'maintenance', line: 'I can help you request a written quote for 2027 landscape maintenance.', chips: CHIPS };
+  }
   const project = PROJECT_KEYWORDS.find(([re]) => re.test(path))?.[1];
 
   if (underPath(path, '/portfolio')) {

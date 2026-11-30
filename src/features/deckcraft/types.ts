@@ -118,7 +118,8 @@ export interface Wainscot {cladding:HouseCladding;color:string;
 /** A different cladding on a gable triangle, such as shakes in the gable over siding (appearance only). */
 export interface GableAccent {cladding:HouseCladding;color:string}
 /**
- * How a wall (or a block, or the whole house) is finished, appearance only and never priced. A wall resolves
+ * How a wall (or a block, or the whole house) is finished: appearance only, except that brick or stone on a wall the
+ * deck fastens to blocks its ledger (structuralReview.ts, new designs). A wall resolves
  * its own finish first, then its block's, then the whole house's (houseFinishes.ts `houseFinishFor`).
  */
 export interface HouseFinish {cladding:HouseCladding;color:string;wainscot?:Wainscot;
@@ -293,6 +294,8 @@ export interface DeckData {
   stairTargets?:import('./stairTargets').StairTarget[];
   siteModel?:import('./siteModel').SiteModel;
   landscapeObjects?:import('./landscapeTypes').LandscapeObject[];
+  /** Fence runs and their gates (fences.ts). */
+  fences?:import('./fences').Fence[];
   pools?:import('./poolTypes').PoolFeature[];
   poolQuoteInputs?:import('./poolQuoteTypes').PoolQuoteInputs;
   editorOrganization?:import('./editorOrganization').EditorOrganization;
@@ -336,6 +339,11 @@ export interface DeckData {
   stairRiserCount?: number;
   /** Grade-flight going in inches; absent keeps the selected product's tread layout. */
   stairTreadDepthIn?: number;
+  /** 'Open': each straight flight to the ground shows its stringers, clad in fascia cut to their profile, and its treads
+   * overhang that fascia by 1 in (stairCladding.ts). Absent: the sides are boxed in down to the ground. */
+  stairSides?: 'Open';
+  /** A paver pad at the foot of each flight to the ground (stairPads.ts). Absent: the stairs land on the ground. */
+  stairPad?: boolean;
   /** Named wrap edge of the main deck for the second level; overrides level2Position. */
   level2EdgeId?: string;
   /** The step or stair between the main deck and the second level runs their full shared edge. */
@@ -350,13 +358,13 @@ export interface DeckData {
   catalogueAccessories?: string[];
   borderFinish?: 'Matching'|'Dark Slate';
   pictureFrameOverhangIn?: number;
-  /** Takeoff rules: absent or 'legacy' for designs saved before 2026-10-06, '2026-10' for the takeoff after that, '2026-10-struct' with the structural review, '2026-10-piers' for a new design (see buildRules.ts). */
+  /** Takeoff rules: absent or 'legacy' for designs saved before 2026-10-06, '2026-10' for the takeoff after that, '2026-10-struct' with the structural review, '2026-10-piers' with sized piers, '2026-10-walls' with the wall ledger rule, '2026-10-frame' for a new design (see buildRules.ts). */
   buildRules?: import('./buildRules').BuildRules;
   houseVisible?: boolean;
   houseWallHeightIn?: number;
   houseDoorOffset?: number;
   houseDoorWidthIn?: number;
-  sceneLighting?: 'Daylight' | 'Evening';
+  sceneLighting?: 'Daylight' | 'Golden' | 'Evening';
   scenePresentation?:import('./scenePresentation').ScenePresentation;
   level2Position?: 'Front' | 'Left' | 'Right';
   level2Offset?: number;

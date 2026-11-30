@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X, Send, ArrowRight } from 'lucide-react';
 import { trackEngagement, trackCall, trackLead } from '../utils/analytics';
-import { openSophieSession, type SophieSession } from '../utils/sophieChat';
-import { BUSINESS, publicClaimCopy, publicContact } from '../data/business';
+import { MAINTENANCE_CHAT_REPLY, maintenanceReply, openSophieSession, type SophieSession } from '../utils/sophieChat';
+import { BUSINESS, LANDSCAPE_MAINTENANCE, publicClaimCopy, publicContact } from '../data/business';
 import { ESTIMATOR_LOCATIONS, type EstimatorLocationKey } from '../data/locations';
 import {
   QUICK_PROJECTS, QUICK_SIZES, type QuickProject, type QuickRangeInput, type QuickSize,
@@ -257,7 +257,7 @@ export default function ChatWidget() {
         lastRangeRef.current = null;
         say({
           role: 'assistant',
-          content: 'Decks get their price from our deck designer. It opens at your size, and you can draw your own shape.',
+          content: 'Decks get their price from our deck estimator. It opens at your size, and you can set the height, decking, railing and stairs.',
           designerHref: result.href,
         });
         trackEngagement('chat_range_shown', `deck_${choice.size}`);
@@ -282,7 +282,7 @@ export default function ChatWidget() {
   const pickSize = (project: QuickProject, size: QuickSize) => {
     const option = QUICK_SIZES[project].find((s) => s.id === size)!;
     say({ role: 'user', content: `${option.label} (${option.hint})` });
-    // The deck designer prices by area alone, so a deck skips the town.
+    // The deck estimator prices by area alone, so a deck skips the town.
     if (project === 'deck') { void finishQuote({ project, size, city: 'barrie' }); return; }
     say({ role: 'assistant', content: 'And which town is the property in?' });
     setFlow({ step: 'city', project, size });
@@ -330,6 +330,13 @@ export default function ChatWidget() {
     setInput('');
     trackEngagement('chat_message', content.slice(0, 60));
 
+    const maintenance = maintenanceReply(content, messages, pathname);
+    if (maintenance) {
+      setFlow(null);
+      addReply(maintenance, false);
+      return;
+    }
+
     // A price question before any range gets the estimator's number, not the model's guess.
     if (!lastRangeRef.current && isPriceQuestion(content)) {
       startQuote(projectFromText(content) ?? pickTeaser(pathname)?.project);
@@ -350,6 +357,7 @@ export default function ChatWidget() {
             sessionRef.current = null;
           },
         });
+        sessionRef.current.sendContext(MAINTENANCE_CHAT_REPLY);
       }
       if (pendingContextRef.current) {
         sessionRef.current.sendContext(pendingContextRef.current);
@@ -365,7 +373,13 @@ export default function ChatWidget() {
   };
 
   const onChip = (chip: string) => {
-    if (chip === COST_CHIP) { say({ role: 'user', content: chip }); startQuote(pickTeaser(pathname)?.project); return; }
+    if (chip === COST_CHIP) {
+      say({ role: 'user', content: chip });
+      const maintenance = maintenanceReply(chip, messages, pathname);
+      if (maintenance) addReply(maintenance, false);
+      else startQuote(pickTeaser(pathname)?.project);
+      return;
+    }
     if (chip === BOOK_CHIP) { goBook('chip'); return; }
     void send(chip);
   };
@@ -384,8 +398,11 @@ export default function ChatWidget() {
   // Linkify /cost-estimator, /book, /contact and tel: mentions inside replies. Pages are matched by name: the build
   // slashes quoted paths ('/book' becomes '/book/', buildTools/trailingSlashLinks.ts), which the split pieces never equal.
   const renderContent = (text: string) => {
-    const parts = text.split(new RegExp(`(\\/cost-estimator|\\/book|\\/contact|${publicContact.phoneDisplay.replace(/[()]/g, '\\$&')})`));
+    const parts = text.split(new RegExp(`(\\/contact\\/\\?service=maintenance|\\/cost-estimator|\\/book|\\/contact|${publicContact.phoneDisplay.replace(/[()]/g, '\\$&')})`));
     return parts.map((p, i) => {
+      if (p === LANDSCAPE_MAINTENANCE.enquiryPath) {
+        return <button key={i} onClick={() => goTo(p, 'maintenance')} className="text-brand-green-dark underline underline-offset-2">request a maintenance quote</button>;
+      }
       const page = /^\/(cost-estimator|book|contact)$/.exec(p)?.[1];
       if (page === 'book') {
         return <button key={i} onClick={() => goBook('reply')} className="text-brand-green-dark underline underline-offset-2">book a site visit</button>;
@@ -487,7 +504,7 @@ export default function ChatWidget() {
             transition={{ duration: unread ? 0.9 : 0.25 }}
             onClick={() => setOpen(true)}
             aria-label={unread ? 'Open chat with Sophie (1 new message)' : 'Open chat with Sophie'}
-            className="group fixed z-[60] left-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] xl:left-auto xl:right-6 xl:bottom-6 w-14 h-14 rounded-full bg-brand-black text-brand-gold-light ring-1 ring-inset ring-brand-gold/40 flex items-center justify-center shadow-[0_10px_30px_-6px_rgba(198,164,125,0.55)] hover:shadow-[0_14px_38px_-6px_rgba(198,164,125,0.75)] hover:-translate-y-0.5 transition-[box-shadow,translate] gm-live-dot"
+            className="group fixed z-[60] left-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] xl:left-auto xl:right-6 xl:bottom-6 w-14 h-14 rounded-full bg-brand-black text-brand-gold-light ring-1 ring-inset ring-brand-gold/40 flex items-center justify-center shadow-[0_10px_30px_-6px_rgba(217,150,106,0.55)] hover:shadow-[0_14px_38px_-6px_rgba(217,150,106,0.75)] hover:-translate-y-0.5 transition-[box-shadow,translate] gm-live-dot"
           >
             <SophieMark size={30} />
             {unread ? (
@@ -594,7 +611,7 @@ export default function ChatWidget() {
                           onClick={() => goTo(m.designerHref!, 'range_deck_designer')}
                           className="mt-2 w-full rounded-full bg-brand-black text-brand-gold-light font-sans text-[13px] py-2 flex items-center justify-center gap-2"
                         >
-                          Open the deck designer <ArrowRight size={14} strokeWidth={1.75} />
+                          Open the deck estimator <ArrowRight size={14} strokeWidth={1.75} />
                         </button>
                       )}
                     </div>

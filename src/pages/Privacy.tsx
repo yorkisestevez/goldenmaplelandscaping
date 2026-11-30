@@ -14,7 +14,7 @@ export default function Privacy() {
         <div className="container-custom max-w-3xl">
           <span className="font-sans text-[11px] uppercase tracking-[0.3em] text-brand-gold-dark mb-6 block">Legal</span>
           <h1 className="font-display text-5xl md:text-7xl font-light text-brand-bonewhite mb-4">Privacy Policy</h1>
-          <p className="font-sans text-sm text-brand-muted mb-16 font-light">Last updated: October 2026</p>
+          <p className="font-sans text-sm text-brand-muted mb-16 font-light">Last updated: November 2026</p>
 
           <div className="prose prose-invert prose-brand max-w-none font-sans font-light text-brand-muted leading-relaxed space-y-6">
             <p>
@@ -56,6 +56,9 @@ export default function Privacy() {
             <h2 className="font-display text-2xl text-brand-bonewhite mt-12 mb-4">Cookies and tracking</h2>
             <p>
               We use cookies and similar technologies for essential site functionality, analytics, and marketing measurement. You can disable cookies via your browser settings; some features (forms, attribution) may not work fully if you do.
+            </p>
+            <p>
+              Analytics (Google Analytics and Microsoft Clarity) is on when you arrive so we can see how the site is used. Choose <strong className="text-brand-bonewhite">Decline</strong> on the cookie notice to turn it off: analytics cookies stop being used and Clarity does not load on later visits. Ad cookies (Google Ads and the Meta Pixel) are only used if you choose <strong className="text-brand-bonewhite">Accept</strong>. Your choice is saved in this browser; to change it, clear this site's data in your browser settings.
             </p>
             <p>
               The deck designer's AI features set one first-party cookie, <code>dc_ai</code> (a random ID kept for up to a year), and keep a one-way hash of your IP address. We use them only to limit how many AI requests each visitor can make per day and to return your AI results to you.

@@ -17,6 +17,8 @@ import {newPergola} from './pergolaValidation';
 import {syncAutoLighting} from './lightingSystem';
 import {newLandscapeObject,newLandscapePlant} from './landscapeCatalogue';
 import {patioInlayPlans} from './patioInlays';
+// The sample's supplier paving is laid out as this module loads, so it brings the supplier catalogue with it.
+import './hardscapeCatalogue';
 import {onPaving,pavingRings} from './pathLightPlacement';
 import {poolOutline,poolPermanentExclusion} from './poolGeometry';
 import {getLightingRuntimeProduct} from './lightingRuntimeCatalogue';
@@ -175,7 +177,7 @@ export function ontarioShowcaseDesign():DeckData{
   customerName:'Showcase sample',projectAddress:'Barrie, Ontario',
   width:30,length:16,height:36,deckType:'Freestanding',foundationDepthIn:48,houseCantileverIn:16,
   deckingMaterial:'tt_prime_plus',deckingColor:'Coconut Husk',boardWidth:5.5,
-  pictureFrameRows:1,pictureFrameOverhangIn:0,railingType:'Aluminum',
+  pictureFrameRows:1,railingType:'Aluminum',
   catalogueRailingId:'dk_contemporary',
   deckFinishes:{border:'tt_prime_plus:Dark Cocoa',railingColor:'Textured Black'},
   stairFlights:1,stairWidth:96,stairType:'Straight',stairPosition:'Front',stairOffset:50,

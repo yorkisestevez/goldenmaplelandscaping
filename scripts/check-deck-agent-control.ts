@@ -151,9 +151,9 @@ async function main(){
   {
     // Takeoff rules (buildRules.ts) are read-only: snapshots carry them, every edit keeps them, a different value is refused.
     const fresh=fixture(),old=fixture(parseDeckReleaseDesign(serializeDeckReleaseDesign({...deckReleaseData(structuredClone(DEFAULT_DECK)),buildRules:undefined})));
-    check(fresh.api.read().design.buildRules==='2026-10-piers'&&old.api.read().design.buildRules==='legacy','Snapshots carry the design\'s takeoff rules');
+    check(fresh.api.read().design.buildRules==='2026-10-frame'&&old.api.read().design.buildRules==='legacy','Snapshots carry the design\'s takeoff rules');
     check(!fresh.api.describe().editableFields.includes('buildRules'),'The descriptor does not list takeoff rules as editable');
-    for(const [h,own,other] of [[fresh,'2026-10-piers','legacy'],[old,'legacy','2026-10-piers']] as const){
+    for(const [h,own,other] of [[fresh,'2026-10-frame','legacy'],[old,'legacy','2026-10-frame']] as const){
       const saved=serializeDeckReleaseDesign(h.state.data),commits=h.commits,design=h.api.read().design;
       for(const command of [{type:'design.replace',design:{...design,buildRules:other}},{type:'design.patch',patch:{buildRules:other}},{type:'design.patch',patch:{width:20,buildRules:other}},{type:'design.patch',patch:{width:20},unset:['buildRules']}] as AgentCommand[]){
         const r=await h.api.execute(request([command]));check('error' in r&&(command.type==='design.patch'&&command.unset?/unset/:/takeoff rules it was saved under/).test(r.error.message)&&h.commits===commits&&serializeDeckReleaseDesign(h.state.data)===saved,`A ${own} design refuses ${command.type} to other takeoff rules without writes`);}
@@ -163,6 +163,17 @@ async function main(){
       check(ok(await h.api.execute(request([{type:'design.patch',patch:{width:19,buildRules:own}}]))).snapshot.design.buildRules===own,`A patch that repeats ${own} rules applies`);
       check(ok(await h.api.execute(request([{type:'design.patch',patch:{length:13}}]))).snapshot.design.buildRules===own&&parseDeckReleaseDesign(serializeDeckReleaseDesign(h.state.data)).buildRules===own,`Edits to a ${own} design save its rules`);
     }
+  }
+  // Fences (S9): an agent reads them, keeps them through a whole-design replace, and can set them with a patch.
+  {
+    const {loadFenceRuntime}=await import('../src/features/deckcraft/fences');await loadFenceRuntime();
+    const fence={id:'fence-a',name:'Back fence',style:'vinyl-privacy' as const,heightFt:5 as const,points:[{xIn:0,zIn:300},{xIn:360,zIn:300}],gates:[{id:'gate-a',kind:'single' as const,atIn:180}]};
+    const h=fixture({...deckReleaseData(structuredClone(DEFAULT_DECK)),fences:[fence]}),design=h.api.read().design;
+    check(JSON.stringify(design.fences)===JSON.stringify([fence]),'An agent reads the fences');
+    check(JSON.stringify(ok(await h.api.execute(request([{type:'design.replace',design}]))).snapshot.design.fences)===JSON.stringify([fence]),'A whole-design replace keeps the fences it read');
+    const moved={...fence,points:[{xIn:0,zIn:300},{xIn:480,zIn:300}]};
+    check(ok(await h.api.execute(request([{type:'design.patch',patch:{fences:[moved]}}]))).snapshot.design.fences?.[0].points[1].xIn===480,'A patch can change a fence');
+    check(!(await h.api.execute(request([{type:'design.patch',patch:{fences:[{...fence,heightFt:9 as unknown as 6}]}}]))).ok,'A patch with a 9 ft fence is refused');
   }
   console.log(`PASS: ${checks} agent control checks (strict validation, atomic history, concurrency, previews, privacy, persistence, all three boundaries, read-only takeoff rules).`);
 }

@@ -46,7 +46,7 @@ export interface EstimatePayload {
   preciseSubtotalCents?: number | null;
   preciseHstCents?: number | null;
   preciseGrandTotalCents?: number | null;
-  /** A full backyard's deck as the 3D deck designer priced it (already inside
+  /** A deck as the deck estimator priced it (already inside
    *  the totals above). A drawn deck carries the link that reopens it. */
   deck?: EstimatorDeck | null;
 }
@@ -151,12 +151,14 @@ export default function EstimateLeadCapture({
       precise_subtotal: estimate.preciseSubtotalCents != null ? (estimate.preciseSubtotalCents / 100).toFixed(2) : '',
       precise_hst: estimate.preciseHstCents != null ? (estimate.preciseHstCents / 100).toFixed(2) : '',
       precise_total: estimate.preciseGrandTotalCents != null ? (estimate.preciseGrandTotalCents / 100).toFixed(2) : '',
-      // The deck, priced by the 3D deck designer (its figure is inside the totals above).
+      // The deck, priced by the deck estimator (its figure is inside the totals above).
       deck_subtotal: estimate.deck ? (estimate.deck.subtotalCents / 100).toFixed(2) : '',
       deck_summary: estimate.deck
-        ? `${estimate.deck.source === 'design' ? '3D design' : 'Starter deck'}: ${estimate.deck.label}${estimate.deck.quoteRequired.length ? `. Supplier quote: ${estimate.deck.quoteRequired.join('; ')}` : ''}`
+        ? `${estimate.deck.source === 'design' ? 'Deck as set' : 'Starter deck'}: ${estimate.deck.label}${estimate.deck.quoteRequired.length ? `. Supplier quote: ${estimate.deck.quoteRequired.join('; ')}` : ''}`
         : '',
-      deck_design_link: estimate.deck?.design ? `${window.location.origin}/deck-designer${designHash(estimate.deck.design)}` : '',
+      // Opens the deck in the deck estimator. Its #d=… part, put after the private 3D designer's address on a local
+      // build, opens the exact deck there.
+      deck_design_link: estimate.deck?.design ? `${window.location.origin}/cost-estimator?type=deck${designHash(estimate.deck.design)}` : '',
     };
 
     if (import.meta.env.DEV) {
@@ -186,7 +188,7 @@ export default function EstimateLeadCapture({
 
   if (status === 'success') {
     return (
-      <div className="bg-gradient-to-b from-brand-gold/10 to-brand-cream-light backdrop-blur-xl border border-brand-gold/30 rounded-3xl p-9 text-center shadow-[0_20px_60px_-30px_rgba(212,175,99,0.3)]">
+      <div className="bg-gradient-to-b from-brand-gold/10 to-brand-cream-light backdrop-blur-xl border border-brand-gold/30 rounded-3xl p-9 text-center shadow-[0_20px_60px_-30px_rgba(217,150,106,0.3)]">
         <div className="mx-auto w-14 h-14 rounded-full bg-brand-gold/15 border border-brand-gold/40 flex items-center justify-center mb-5">
           <CheckCircle size={24} className="text-brand-gold-dark" strokeWidth={1.5} />
         </div>
@@ -305,7 +307,7 @@ export default function EstimateLeadCapture({
         <button
           type="submit"
           disabled={status === 'submitting'}
-          className="btn-primary !rounded-full w-full py-4 mt-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-[0_8px_24px_-8px_rgba(212,175,99,0.4)] hover:shadow-[0_12px_32px_-8px_rgba(212,175,99,0.55)] transition-shadow"
+          className="btn-primary !rounded-full w-full py-4 mt-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-[0_8px_24px_-8px_rgba(217,150,106,0.4)] hover:shadow-[0_12px_32px_-8px_rgba(217,150,106,0.55)] transition-shadow"
         >
           <Mail size={16} strokeWidth={1.5} />
           {status === 'submitting' ? 'Saving…' : 'Save My Build'}

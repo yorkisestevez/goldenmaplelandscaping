@@ -28,6 +28,7 @@ import SceneStillExport from './SceneStillExport';
 // Fly-through: the panel's tools and the recorder (camera paths, video encoder) load once the panel is opened.
 import FlythroughLauncher from './FlythroughLauncher';
 const FlythroughRecorder=lazy(()=>import('./FlythroughRecorder'));
+const WalkMode=lazy(()=>import('./WalkMode'));
 import {isFlythroughArmed,subscribeFlythroughArm} from './flythroughState';
 import {useFlythroughRendering,useSceneEvening} from './sceneEvening';
 
@@ -59,7 +60,7 @@ import {OrbitControls} from '@react-three/drei';
 
 import * as THREE from 'three';
 
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {BOARD_EASE_IN,GapUnderlay,boardPieceGeometry} from './boardPieces';
 
 import {type DeckData} from '../../types';
 
@@ -96,6 +97,7 @@ import {castsPreviewLight} from '../../lightingPreview';
 import {sceneBounds} from './sceneBounds';
 
 import {getStairBoards} from '../../stairBoards';
+import {stairPads} from '../../stairPads';
 
 import {houseLayout} from './houseLayout';
 
@@ -124,8 +126,13 @@ import PrivacyScreens3D from './PrivacyScreens3D';
 import Skirting3D,{Slabs} from './Skirting3D';
 
 import {fasciaSlabs,accessoryFasciaSlabs} from './fasciaSlabs';
+import {FASCIA_PROUD_IN} from '../../lib/finishedFootprint';
+import {usesFinishedFascia} from '../../buildRules';
+import {exposedRim} from '../../houseContact';
+import {onSurfaceReliefReady} from './surfaceRelief';
 
 import Cladding3D from './Cladding3D';
+const StairPads3D=lazy(()=>import('./StairPads3D'));
 
 import {drawnRiserBoards} from '../../stairCladding';
 
@@ -249,13 +256,9 @@ function BoardBatch({items,material,pick}:{items:FinishBox[];material:THREE.Mate
 
   const geometry=useMemo(()=>{
 
-    // A small milled edge catches light without making the capped board look inflated.
+    // The real 1/8 in ease and grain UVs in inches, along the board rather than stretching a photo per piece.
 
-    const g=new RoundedBoxGeometry(first.w,first.h,first.d,1,.065),pos=g.getAttribute('position'),uv=g.getAttribute('uv');
-
-    // Consistent grain scale in inches, along the board rather than stretching a photo per piece.
-
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+first.w/2)/48,first.h>first.d?(pos.getY(i)+first.h/2)/first.h:(pos.getZ(i)+first.d/2)/first.d);
+    const g=boardPieceGeometry(first.w,first.h,first.d);
 
     // A mounted attribute owns one GPU buffer. Replacing it during each edit
 
@@ -269,7 +272,7 @@ function BoardBatch({items,material,pick}:{items:FinishBox[];material:THREE.Mate
 
   useEffect(()=>()=>geometry.dispose(),[geometry]);
 
-  useLayoutEffect(()=>{if(!ref.current)return;const m=new THREE.Matrix4(),q=new THREE.Quaternion(),variation=geometry.getAttribute('aVar') as THREE.InstancedBufferAttribute;items.forEach((b,i)=>{q.setFromAxisAngle(new THREE.Vector3(0,1,0),b.angle||0);m.compose(new THREE.Vector3(b.x,b.y,b.z),q,new THREE.Vector3(1,1,1));ref.current!.setMatrixAt(i,m);variation.setXYZW(i,...boardVariation(b.x,b.z));
+  useLayoutEffect(()=>{if(!ref.current)return;const m=new THREE.Matrix4(),q=new THREE.Quaternion(),variation=geometry.getAttribute('aVar') as THREE.InstancedBufferAttribute;items.forEach((b,i)=>{q.setFromAxisAngle(new THREE.Vector3(0,1,0),b.angle||0);m.compose(new THREE.Vector3(b.x,b.y,b.z),q,new THREE.Vector3(1,1,1));ref.current!.setMatrixAt(i,m);variation.setXYZW(i,...boardVariation(b.x,b.z,true));
 
     // Each board a touch lighter or darker, centred on the product's own colour.
 
@@ -287,7 +290,7 @@ function BoardBatch({items,material,pick}:{items:FinishBox[];material:THREE.Mate
 
 function PolygonBoard({item,material,pick}:{item:FinishBox;material:THREE.Material;pick?:BoardPick}){
 
-  const geometry=useMemo(()=>{const shape=new THREE.Shape();item.polygon!.forEach((p,i)=>i?shape.lineTo(p.x,p.y):shape.moveTo(p.x,p.y));shape.closePath();const minEdge=Math.min(...item.polygon!.map((p,i)=>{const q=item.polygon![(i+1)%item.polygon!.length];return Math.hypot(q.x-p.x,q.y-p.y);})),c=Math.min(.065,item.h/6,minEdge/8);const g=new THREE.ExtrudeGeometry(shape,{depth:item.h-2*c,bevelEnabled:true,bevelThickness:c,bevelSize:c,bevelOffset:-c,bevelSegments:1,curveSegments:1});g.rotateX(Math.PI/2);g.translate(0,item.y+item.h/2-c,0);const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),a=item.angle||0,cu=item.x*Math.cos(a)-item.z*Math.sin(a),cv=item.x*Math.sin(a)+item.z*Math.cos(a);for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)*Math.cos(a)-pos.getZ(i)*Math.sin(a)-cu+item.w/2)/48,(pos.getX(i)*Math.sin(a)+pos.getZ(i)*Math.cos(a)-cv+item.d/2)/item.d);const variation=boardVariation(item.x,item.z);g.setAttribute('aVar',new THREE.Float32BufferAttribute(Array.from({length:uv.count},()=>variation).flat(),4));return g;},[item]);
+  const geometry=useMemo(()=>{const shape=new THREE.Shape();item.polygon!.forEach((p,i)=>i?shape.lineTo(p.x,p.y):shape.moveTo(p.x,p.y));shape.closePath();const minEdge=Math.min(...item.polygon!.map((p,i)=>{const q=item.polygon![(i+1)%item.polygon!.length];return Math.hypot(q.x-p.x,q.y-p.y);})),c=Math.min(BOARD_EASE_IN,item.h/6,minEdge/8);const g=new THREE.ExtrudeGeometry(shape,{depth:item.h-2*c,bevelEnabled:true,bevelThickness:c,bevelSize:c,bevelOffset:-c,bevelSegments:2,curveSegments:1});g.rotateX(Math.PI/2);g.translate(0,item.y+item.h/2-c,0);const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),a=item.angle||0,cu=item.x*Math.cos(a)-item.z*Math.sin(a),cv=item.x*Math.sin(a)+item.z*Math.cos(a);for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)*Math.cos(a)-pos.getZ(i)*Math.sin(a)-cu+item.w/2)/48,(pos.getX(i)*Math.sin(a)+pos.getZ(i)*Math.cos(a)-cv+item.d/2)/item.d);const variation=boardVariation(item.x,item.z,true);g.setAttribute('aVar',new THREE.Float32BufferAttribute(Array.from({length:uv.count},()=>variation).flat(),4));return g;},[item]);
 
   useEffect(()=>()=>geometry.dispose(),[geometry]);
 
@@ -384,7 +387,9 @@ function CameraView({view,w,d,cx,cz,height,depth,points,sceneFrame,saved}:{view:
   let cam=camera;
   if(wantOrtho!==(cam instanceof THREE.OrthographicCamera)){
    cam=wantOrtho
-    ?new THREE.OrthographicCamera(-10,10,10,-10,SCENE_LOOK.sky.cameraNear,SCENE_LOOK.sky.cameraFar)
+    // manual: this effect owns the frustum. Otherwise the canvas resets it to pixel units when the render quality changes the
+    // pixel ratio, a change this effect does not re-run for: Above tapped before that showed a 390 ft-wide view.
+    ?Object.assign(new THREE.OrthographicCamera(-10,10,10,-10,SCENE_LOOK.sky.cameraNear,SCENE_LOOK.sky.cameraFar),{manual:true})
     :new THREE.PerspectiveCamera(saved?.fov??38,aspect,SCENE_LOOK.sky.cameraNear,SCENE_LOOK.sky.cameraFar);
    set({camera:cam});
   }
@@ -405,6 +410,9 @@ function LandscapeCameraView({preset,saved,yard,pools,...props}:{preset?:'terrac
  return <CameraView {...props} sceneFrame={frame} saved={saved}/>;
 
 }
+
+/** Draws a frame when a surface's 2K relief arrives from its worker: the canvas only draws on demand. */
+function ReliefFrames(){const invalidate=useThree(s=>s.invalidate);useEffect(()=>onSurfaceReliefReady(invalidate),[invalidate]);return null;}
 
 function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,yard,onMovePrivacyScreen,boardPaint,pergolaInteraction,...interaction}:{data:DeckData;model:DeckTakeoff;showMatureSpread?:boolean;structure:boolean;cutaway:boolean;inspection:boolean;yard:YardModel;pergolaInteraction?:PergolaInteraction;onMovePrivacyScreen?:(id:string,offsetPct:number)=>void;boardPaint?:BoardPaint}&HouseInteraction){
 
@@ -431,6 +439,8 @@ function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,y
 
   const catalogueExtras=useMemo(()=>catalogueAccessoryLayout(data,model),[data,model]);
 
+  // The lawn keeps its blades off the paver pads at the stair feet (stairPads.ts).
+  const paved=useMemo(()=>stairPads(data,model).map(p=>p.outline),[data,model]);
   const stairBoards=useMemo(()=>{const primary=model.flights.find(f=>f.kind==='grade');return getStairBoards(data,model).map(b=>{if(!primary)return b;const dx=primary.end.x-primary.start.x,dz=primary.end.z-primary.start.z,length=Math.hypot(dx,dz);if(!length)return b;const x=b.x-primary.start.x,z=b.z-primary.start.z,along=(x*dx+z*dz)/length,cross=(x*dz-z*dx)/length;return along>=-.01&&along<=length+.01&&Math.abs(cross)<=primary.width/2+1&&b.y<=primary.start.y&&b.y>=primary.end.y?{...b,partId:'stairs:primary'}:b;});},[data,model]);
 
   const stairVeneer=useMemo(()=>stairVeneerLayout(data,model),[data,model]);
@@ -495,7 +505,7 @@ function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,y
 
   const edgeMembers:Member[]=model.levels.flatMap(l=>l.rim??[]);
 
-  const finishedFascia=useMemo(()=>fasciaSlabs(model),[model]);
+  const fasciaProud=usesFinishedFascia(data)&&!catalogueExtras.fascia.length?FASCIA_PROUD_IN:0,finishedFascia=useMemo(()=>fasciaSlabs(model,fasciaProud,fasciaProud?new Set(exposedRim(data,model)):undefined),[data,model,fasciaProud]);
 
   const accessoryFascia=useMemo(()=>accessoryFasciaSlabs(catalogueExtras.fascia),[catalogueExtras.fascia]);
 
@@ -505,9 +515,16 @@ function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,y
 
   const ownLayoutBoards=boards.filter(b=>b.layoutColour&&!b.accent);
 
+  // Props that only change with the design: a hover, a selection or a pergola drag re-renders this scene, and a fresh
+  // object here rebuilt every yard batch, which also redrew the sun's shadow map (shadowKey) on every pointer move.
+  const visibleYard=useMemo(()=>({...yard,features:yard.features.filter(f=>isObjectVisible(data.editorOrganization,f.config.id)),boxes:visibleYardBoxes(yard.boxes,id=>isObjectVisible(data.editorOrganization,id)),members:yard.members.filter(m=>isObjectVisible(data.editorOrganization,m.featureId))}),[yard,data.editorOrganization]);
+  const plantingBeds=useMemo(()=>(data.landscapeObjects??[]).filter(o=>o.enabled&&o.kind==='bed'&&isObjectVisible(data.editorOrganization,o.id)).map(o=>landscapeFootprint(o).map(v=>({x:v.x,y:v.z}))),[data.landscapeObjects,data.editorOrganization]);
+  const environmentData=useMemo(()=>({...data,houseVisible:data.houseVisible!==false&&isObjectVisible(data.editorOrganization,'house')}),[data]);
+  const landscapeData=useMemo(()=>({...data,landscapeObjects:data.landscapeObjects?.filter(o=>isObjectVisible(data.editorOrganization,o.id))}),[data]);
+  const planKey=useMemo(()=>JSON.stringify(model.quantities),[model]);
   return <><group scale={1/12}><group visible={isObjectVisible(data.editorOrganization,'deck')}>
 
-    {!structure&&<><FinishedBoards items={[...mainBoards,...ownLayoutBoards]} material={board} pick={pick}/><FinishedBoards items={boards.filter(b=>b.role==='inlay'&&!b.layoutColour)} material={materials.inlay}/>{darkBorder&&<FinishedBoards items={boards.filter(b=>b.role==='border'&&!b.layoutColour)} material={borderMaterial}/>}{finish?.groups.map(g=><AccentBoards key={g.ref} colour={g.ref} items={boards.filter(b=>b.accent===g.ref)} pick={pick}/>)}{painting&&<HoverOutline boards={boards} addresses={finish?.addresses} scope={boardPaint!.scope} register={registerHover}/>}</>}
+    {!structure&&<><GapUnderlay levels={model.levels}/><FinishedBoards items={[...mainBoards,...ownLayoutBoards]} material={board} pick={pick}/><FinishedBoards items={boards.filter(b=>b.role==='inlay'&&!b.layoutColour)} material={materials.inlay}/>{darkBorder&&<FinishedBoards items={boards.filter(b=>b.role==='border'&&!b.layoutColour)} material={borderMaterial}/>}{finish?.groups.map(g=><AccentBoards key={g.ref} colour={g.ref} items={boards.filter(b=>b.accent===g.ref)} pick={pick}/>)}{painting&&<HoverOutline boards={boards} addresses={finish?.addresses} scope={boardPaint!.scope} register={registerHover}/>}</>}
 
     <Members items={model.levels.flatMap(l=>l.joists)} material={materials.wood} name="joists"/>
 
@@ -538,6 +555,7 @@ function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,y
     {!structure&&<group name="closed-stair-riser-boards"><FinishedBoards items={drawnRisers} material={riserMat}/></group>}
 
     {!structure&&<Cladding3D data={data} model={model} material={fasciaMat} finished={!cutaway}/>}
+    {data.stairPad&&<Suspense fallback={null}><StairPads3D data={data} model={model}/></Suspense>}
 
     <NotchedStringers model={model} material={materials.wood}/>
 
@@ -563,11 +581,11 @@ function Scene({data,model,showMatureSpread=false,structure,cutaway,inspection,y
 
     <LightingFixtures items={extras.fixtures} evening={evening} enabled={lightsOn}/>
 
-    </group>{data.pools?.some(p=>p.enabled)&&<Suspense fallback={null}><Pool3D pools={getPoolModels(data,model).filter(p=>isObjectVisible(data.editorOrganization,p.config.id))} inspection={inspection||cutaway} evening={evening}/></Suspense>}<Yard3D model={{...yard,features:yard.features.filter(f=>isObjectVisible(data.editorOrganization,f.config.id)),boxes:visibleYardBoxes(yard.boxes,id=>isObjectVisible(data.editorOrganization,id)),members:yard.members.filter(m=>isObjectVisible(data.editorOrganization,m.featureId))}} inspection={inspection||cutaway} plantingBeds={(data.landscapeObjects??[]).filter(o=>o.enabled&&o.kind==='bed'&&isObjectVisible(data.editorOrganization,o.id)).map(o=>landscapeFootprint(o).map(v=>({x:v.x,y:v.z})))}/>{yard.features.some(f=>f.config.kind==='fire-feature')&&<Suspense fallback={null}><Fire3D yard={yard} data={data} inspection={inspection||cutaway}/></Suspense>}
+    </group>{data.pools?.some(p=>p.enabled)&&<Suspense fallback={null}><Pool3D pools={getPoolModels(data,model).filter(p=>isObjectVisible(data.editorOrganization,p.config.id))} inspection={inspection||cutaway} evening={evening}/></Suspense>}<Yard3D model={visibleYard} inspection={inspection||cutaway} plantingBeds={plantingBeds}/>{yard.features.some(f=>f.config.kind==='fire-feature')&&<Suspense fallback={null}><Fire3D yard={yard} data={data} inspection={inspection||cutaway}/></Suspense>}
 
-    <Environment3D data={{...data,houseVisible:data.houseVisible!==false&&isObjectVisible(data.editorOrganization,'house')}} footprint={model.levels[0].footprint} topY={data.height} planKey={JSON.stringify(model.quantities)} cutaway={cutaway} finished={!inspection} yard={yard} {...interaction}/>
+    <Environment3D data={environmentData} footprint={model.levels[0].footprint} topY={data.height} planKey={planKey} cutaway={cutaway} finished={!inspection} yard={yard} paved={paved} {...interaction}/>
 
-  </group><Suspense fallback={null}><Landscape3D data={{...data,landscapeObjects:data.landscapeObjects?.filter(o=>isObjectVisible(data.editorOrganization,o.id))}} showMatureSpread={showMatureSpread} source={data} model={model} yard={yard}/></Suspense><FixtureGlows items={extras.fixtures} evening={evening} enabled={lightsOn}/></>;
+  </group><Suspense fallback={null}><Landscape3D data={landscapeData} showMatureSpread={showMatureSpread} source={data} model={model} yard={yard}/></Suspense><FixtureGlows items={extras.fixtures} evening={evening} enabled={lightsOn}/></>;
 
 }
 
@@ -639,7 +657,7 @@ function opaqueRenderer(defaults:{canvas:HTMLCanvasElement|OffscreenCanvas}){
  return renderer;
 }
 
-export default function Deck3DViewer({toolbar,data:rawData,model,yardModel:calculatedYard,deckOnly=false,structure=false,cutaway=false,view="3d",onContextLost,onMovePrivacyScreen,onSnapshotReady,boardPaint,onUpdate,selection,selectionEnabled=false,onObjectPick,editInteraction,designer=false,...interaction}:{toolbar?:React.ReactNode;onUpdate?:Update;designer?:boolean;data:DeckData;model:DeckTakeoff;selection?:SelectionState;selectionEnabled?:boolean;editInteraction?:SceneEditInteraction;onObjectPick?:(pick:ObjectPick,toggle:boolean)=>void;yardModel?:YardModel;deckOnly?:boolean;structure?:boolean;cutaway?:boolean;view?:string;onContextLost?:()=>void;onMovePrivacyScreen?:(id:string,offsetPct:number)=>void;onSnapshotReady?:(capture:DeckSnapshotCapture|null)=>void;boardPaint?:BoardPaint}&HouseInteraction){
+export default function Deck3DViewer({toolbar,walk=false,onWalkEnd,data:rawData,model,yardModel:calculatedYard,deckOnly=false,structure=false,cutaway=false,view="3d",onContextLost,onMovePrivacyScreen,onSnapshotReady,boardPaint,onUpdate,selection,selectionEnabled=false,onObjectPick,editInteraction,designer=false,...interaction}:{toolbar?:React.ReactNode;walk?:boolean;onWalkEnd?:()=>void;onUpdate?:Update;designer?:boolean;data:DeckData;model:DeckTakeoff;selection?:SelectionState;selectionEnabled?:boolean;editInteraction?:SceneEditInteraction;onObjectPick?:(pick:ObjectPick,toggle:boolean)=>void;yardModel?:YardModel;deckOnly?:boolean;structure?:boolean;cutaway?:boolean;view?:string;onContextLost?:()=>void;onMovePrivacyScreen?:(id:string,offsetPct:number)=>void;onSnapshotReady?:(capture:DeckSnapshotCapture|null)=>void;boardPaint?:BoardPaint}&HouseInteraction){
   // The page keeps scrolling over the 3D view: the wheel zooms once the view has been clicked, or with Ctrl/⌘ (pinch
   // on a trackpad sends Ctrl). Touch pinch is unaffected. The 2D plan already zooms only with Ctrl.
   const regionRef=useRef<HTMLDivElement>(null),[wheelHint,setWheelHint]=useState(false);
@@ -719,6 +737,8 @@ export default function Deck3DViewer({toolbar,data:rawData,model,yardModel:calcu
 
       <color attach="background" args={[evening?'#28374a':DAY_BACKGROUND]}/>
 
+      <ReliefFrames/>
+
       {/* The real sky (Real Life G3); the studio light stands in while it loads. */}
 
       <Suspense fallback={<StudioLight evening={evening}/>}><Sky3D evening={evening}/></Suspense>
@@ -729,12 +749,14 @@ export default function Deck3DViewer({toolbar,data:rawData,model,yardModel:calcu
 
       <FixtureLightContext.Provider value={fixtureLight}><Scene data={data} model={model} showMatureSpread={view==='top'} structure={structure} cutaway={cutaway} inspection={inspection} yard={yard} onMovePrivacyScreen={onMovePrivacyScreen} boardPaint={boardPaint} pergolaInteraction={!editInteraction&&onUpdate&&rawData.pergola&&!boardPaint&&!structure&&!cutaway?{selected,mode:pergolaMode,onSelect:()=>setSelected(true),onDraft:setDraft,onCommit:patch=>onUpdate({pergola:{...rawData.pergola!,...patch}})}:undefined} {...interaction}/></FixtureLightContext.Provider>
 
-      {editInteraction&&selection&&<Suspense fallback={null}><SceneEditHandles data={rawData} model={model} selection={selection} interaction={editInteraction}/></Suspense>}<SavedCameraBridge data={data} update={onUpdate}/><SelectionBridge enabled={!boardPaint} hardscapeOnly={!selectionEnabled} revision={calculatedYard??model} selection={selection??{partIds:[],boards:[]}} onPick={onObjectPick}/><SnapshotBridge onReady={onSnapshotReady}/><SceneStillExport revision={rawData}/>{winter&&<Suspense fallback={null}><SeasonScene/></Suspense>}{flythroughArmed&&<Suspense fallback={null}><FlythroughRecorder revision={rawData} designEvening={rawData.sceneLighting==='Evening'}/></Suspense>}
-      <ShowcaseModeSync/><RenderQuality/><RenderPipeline evening={evening}/>{photoOn&&<Suspense fallback={null}><PhotoTracer evening={evening} revision={rawData}/></Suspense>}
+      {editInteraction&&selection&&!walk&&<Suspense fallback={null}><SceneEditHandles data={rawData} model={model} selection={selection} interaction={editInteraction}/></Suspense>}<SavedCameraBridge data={data} update={onUpdate}/><SelectionBridge enabled={!boardPaint&&!walk} hardscapeOnly={!selectionEnabled} revision={calculatedYard??model} selection={selection??{partIds:[],boards:[]}} onPick={onObjectPick}/><SnapshotBridge onReady={onSnapshotReady}/><SceneStillExport revision={rawData}/>{winter&&<Suspense fallback={null}><SeasonScene/></Suspense>}{flythroughArmed&&<Suspense fallback={null}><FlythroughRecorder revision={rawData} designEvening={rawData.sceneLighting==='Evening'}/></Suspense>}
+      <ShowcaseModeSync golden={data.sceneLighting==='Golden'}/><RenderQuality/><RenderPipeline evening={evening}/>{photoOn&&<Suspense fallback={null}><PhotoTracer evening={evening} revision={rawData}/></Suspense>}
 
-      <OrbitControls makeDefault target={savedCamera||preset||view==='overview'?undefined:[cx,cutaway?-(data.foundationDepthIn??48)/24:height*.4,cz]} maxPolarAngle={cutaway?Math.PI*.7:Math.PI/2-.04} minDistance={savedCamera||preset?1:r*.25} maxDistance={view==='overview'?Math.max(r*8,height*4):r*4} enableDamping={false}/>
+      {/* Walking stands 10 ft in front of the deck, looking at it; the orbit view waits until it ends. */}
+      {walk&&<Suspense fallback={null}><WalkMode from={{x:cx,z:bounds.maxZ/12+10}} look={{x:cx,y:rawData.height/12+2,z:cz}} onExit={()=>onWalkEnd?.()}/></Suspense>}
+      <OrbitControls enabled={!walk} makeDefault target={savedCamera||preset||view==='overview'?undefined:[cx,cutaway?-(data.foundationDepthIn??48)/24:height*.4,cz]} maxPolarAngle={cutaway?Math.PI*.7:Math.PI/2-.04} minDistance={savedCamera||preset?1:r*.25} maxDistance={view==='overview'?Math.max(r*8,height*4):r*4} enableDamping={false}/>
 
-    </Canvas>{photoOn&&<Suspense fallback={null}><PhotoModePanel lighting={evening?'Evening':'Daylight'} onLighting={lighting=>onUpdate?.({sceneLighting:lighting})}/></Suspense>}{simplifiedPaving&&<p className="absolute top-3 left-3 right-3 w-fit rounded-md bg-white/95 px-3 py-2 text-xs text-[#38413b] shadow-sm pointer-events-none">Simplified paving preview · {yard.quantities.paverPieces.toLocaleString()} pavers retained in quantities, construction view and exports.</p>}<p className={`absolute bottom-3 left-4 right-4 text-[10px] pointer-events-none ${evening?'text-white':'text-[#474c43]'}`}>Drag to orbit · pinch, or Ctrl + scroll, to zoom{evening&&data.lightingPreviewOn!==false&&lights>MAX_PREVIEW_LIGHTS?` · ${lights} fixtures shown; light spread preview limited to ${MAX_PREVIEW_LIGHTS} fixtures`:''}</p>
+    </Canvas>{photoOn&&<Suspense fallback={null}><PhotoModePanel lighting={evening?'Evening':'Daylight'} onLighting={lighting=>onUpdate?.({sceneLighting:lighting})}/></Suspense>}{simplifiedPaving&&<p className="absolute top-3 left-3 right-3 w-fit rounded-md bg-white/95 px-3 py-2 text-xs text-[#38413b] shadow-sm pointer-events-none">Simplified paving preview · {yard.quantities.paverPieces.toLocaleString()} pavers retained in quantities, construction view and exports.</p>}{!walk&&<p className={`absolute bottom-3 left-4 right-4 text-[10px] pointer-events-none ${evening?'text-white':'text-[#474c43]'}`}>Drag to orbit · pinch, or Ctrl + scroll, to zoom{evening&&data.lightingPreviewOn!==false&&lights>MAX_PREVIEW_LIGHTS?` · ${lights} fixtures shown; light spread preview limited to ${MAX_PREVIEW_LIGHTS} fixtures`:''}</p>}
 
   </div>{designer&&onUpdate&&!structure&&!cutaway&&<FlythroughLauncher data={data}/>}{terrainWarnings.length>0&&<details open className="text-xs py-2" aria-label="Terrain conflicts"><summary>Terrain needs attention · {terrainWarnings.length}</summary><ul>{terrainWarnings.map(w=><li key={w}>{w}</li>)}</ul></details>}</>;
 
