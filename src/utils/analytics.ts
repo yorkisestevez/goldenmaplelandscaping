@@ -15,9 +15,10 @@
  * dark unless the env vars are set. Every function no-ops cleanly when the
  * relevant ID is missing.
  *
- * Clarity and the Meta Pixel wait for the first interaction or ~3s, and only
- * load after advertising/analytics consent. The document head only sets
- * Consent Mode. gtag.js loads on the first input or browser idle, whichever
+ * Clarity and the Meta Pixel wait for the first interaction or ~3s. Analytics
+ * (GA4 storage and Clarity) runs unless the visitor declined; ad storage and
+ * the Meta Pixel wait for Accept. The document head only sets Consent Mode.
+ * gtag.js loads on the first input or browser idle, whichever
  * comes first, and always within ~2.5s so a visitor who leaves without
  * touching the page is still counted. Lead and call events are not consent-gated
  * here — Consent Mode decides storage. A conversion that happens before the
@@ -79,15 +80,28 @@ export type ConsentChoice = 'granted' | 'denied';
 
 type ConsentState = 'granted' | 'denied';
 
-const consentUpdate = (state: ConsentState) => ({
-  ad_storage: state,
-  analytics_storage: state,
-  ad_user_data: state,
-  ad_personalization: state,
-});
+/** The consent banner's root class; a press inside it decides consent and must not start trackers first. */
+export const CONSENT_BANNER_CLASS = 'gm-consent';
+
+/** Analytics runs unless the visitor declined; ad storage waits for Accept. */
+const consentFor = (choice: ConsentChoice | null) => {
+  const ads: ConsentState = choice === 'granted' ? 'granted' : 'denied';
+  const analytics: ConsentState = choice === 'denied' ? 'denied' : 'granted';
+  return { ad_storage: ads, analytics_storage: analytics, ad_user_data: ads, ad_personalization: ads };
+};
+
+/** The same choice in Clarity's consentv2 shape (its keys are case-sensitive). */
+const clarityConsentFor = (choice: ConsentChoice | null) => {
+  const google = consentFor(choice);
+  return { ad_Storage: google.ad_storage, analytics_Storage: google.analytics_storage };
+};
+
+/** The choice made on this page load, kept in memory so Decline holds when the browser blocks storage. */
+let choiceThisVisit: ConsentChoice | null = null;
 
 export function readStoredConsent(): ConsentChoice | null {
   if (!isBrowser) return null;
+  if (choiceThisVisit) return choiceThisVisit;
   try {
     const value = localStorage.getItem(CONSENT_KEY);
     if (value === 'granted' || value === 'denied') return value;
@@ -107,6 +121,7 @@ let metaArmed = false;
 let pixelScriptRequested = false;
 let clarityScriptRequested = false;
 let deferredArmed = false;
+let deferredStarted = false;
 
 type FbqStub = NonNullable<Window['fbq']> & {
   queue: unknown[];
@@ -218,40 +233,57 @@ function loadClarity(): void {
     y.parentNode!.insertBefore(t, y);
   })(window, document, 'clarity', 'script', CLARITY_ID);
   /* eslint-enable */
+  window.clarity?.('consentv2', clarityConsentFor(readStoredConsent()));
+}
+
+/** Clarity unless the visitor declined; the Meta Pixel only after Accept. */
+function startDeferredTrackers(): void {
+  if (readStoredConsent() === 'denied') return;
+  loadClarity();
+  loadMetaScript();
 }
 
 function scheduleDeferredTrackers(): void {
-  if (!isBrowser || deferredArmed || readStoredConsent() !== 'granted' || !trackingOn()) return;
+  if (!isBrowser || deferredArmed || readStoredConsent() === 'denied' || !trackingOn()) return;
   deferredArmed = true;
-  armMeta();
-  let started = false;
-  const start = () => {
+  if (readStoredConsent() === 'granted') armMeta();
+  const start = (event?: Event) => {
     guardAnalytics(() => {
-      if (started) return;
-      started = true;
+      if (deferredStarted) return;
+      if (event?.target instanceof Element && event.target.closest(`.${CONSENT_BANNER_CLASS}`)) return;
+      deferredStarted = true;
       cleanup();
-      loadMetaScript();
-      loadClarity();
+      startDeferredTrackers();
     });
   };
   const events = ['pointerdown', 'keydown', 'touchstart'] as const;
   const cleanup = () => {
     events.forEach((event) => window.removeEventListener(event, start));
   };
-  events.forEach((event) => window.addEventListener(event, start, { once: true, passive: true }));
+  events.forEach((event) => window.addEventListener(event, start, { passive: true }));
   window.setTimeout(start, 3000);
+}
+
+/** Accept adds the Meta Pixel; Clarity is already running or scheduled. */
+function grantAdTrackers(): void {
+  if (!trackingOn()) return;
+  armMeta();
+  if (deferredStarted) loadMetaScript();
+  else scheduleDeferredTrackers();
 }
 
 export function applyConsent(choice: ConsentChoice): void {
   guardAnalytics(() => {
     if (!isBrowser) return;
+    choiceThisVisit = choice;
     try {
       localStorage.setItem(CONSENT_KEY, choice);
     } catch {
       /* private mode */
     }
-    window.gtag?.('consent', 'update', consentUpdate(choice));
-    if (choice === 'granted') scheduleDeferredTrackers();
+    window.gtag?.('consent', 'update', consentFor(choice));
+    window.clarity?.('consentv2', clarityConsentFor(choice));
+    if (choice === 'granted') grantAdTrackers();
   });
 }
 
@@ -353,9 +385,9 @@ function loadGoogleTagNow(): void {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${primaryId}`;
   document.head.appendChild(script);
   if (!hadStub) {
-    window.gtag?.('consent', 'default', { ...consentUpdate('denied'), wait_for_update: 500 });
+    window.gtag?.('consent', 'default', { ...consentFor(readStoredConsent()), wait_for_update: 500 });
   }
-  if (readStoredConsent() === 'granted') window.gtag?.('consent', 'update', consentUpdate('granted'));
+  if (readStoredConsent() === 'granted') window.gtag?.('consent', 'update', consentFor('granted'));
   window.gtag?.('js', new Date());
   const views = queuedViews.splice(0);
   const current = views.length
@@ -394,7 +426,7 @@ function bootAnalytics(): void {
   if (!GA4_ID && !GOOGLE_ADS_ID) googleTagLoaded = true;
   else onInteractOrSoon(loadGoogleTag, 2500);
 
-  if (readStoredConsent() === 'granted') scheduleDeferredTrackers();
+  scheduleDeferredTrackers();
 
   if (isDev) {
     // eslint-disable-next-line no-console

@@ -57,13 +57,14 @@ export function Layout({ children }: { children: ReactNode }) {
         </noscript>
         <Meta />
         <Links />
-        {/* Consent Mode before any Google tag. gtag.js for G-1BRTV91W3Z and
+        {/* Consent Mode before any Google tag: analytics on unless declined, ad
+            storage only after Accept (utils/analytics.ts). gtag.js for G-1BRTV91W3Z and
             AW-10839158941 is not in this head: it loads on the first input or
             browser idle, within about 2.5s. The ids stay in this HTML for tag scanners. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};gtag('consent','default',{ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});try{if(localStorage.getItem('gm-consent')==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}}catch(e){}window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
+              "window.dataLayer=window.dataLayer||[];window.gtag=function gtag(){dataLayer.push(arguments);};(function(){var c=null;try{c=localStorage.getItem('gm-consent');}catch(e){}gtag('consent','default',{ad_storage:'denied',analytics_storage:c==='denied'?'denied':'granted',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});if(c==='granted'){gtag('consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'});}})();window.__gmGoogleTags={ga4:'G-1BRTV91W3Z',ads:'AW-10839158941'};",
           }}
         />
         <script
