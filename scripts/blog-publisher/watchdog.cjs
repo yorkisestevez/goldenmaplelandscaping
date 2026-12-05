@@ -57,6 +57,8 @@ const HAS_PAT = !!process.env.ACTIONS_PAT;
 // gh CLI + HTTP helpers
 // =============================================================================
 
+const { missingSeoMarkers } = require('./seo-markers.cjs');
+
 function gh(args, opts = {}) {
   const env = { ...process.env };
   // For PAT-required operations, allow override by setting USE_PAT=1
@@ -438,12 +440,9 @@ async function checkPostRot(findings) {
       // BlogPostLayout's JSON-LD payload is server-rendered into the post's
       // dangerouslySetInnerHTML at build time. Markers we look for:
       //   - "Quick Answer" string (from the TLDR box label)
-      //   - "About the Author" string (from the bio block)
+      //   - the AuthorBio block (see seo-markers.cjs)
       //   - "BreadcrumbList" in the JSON-LD payload
-      const missingMarkers = [];
-      if (!html.includes('Quick Answer')) missingMarkers.push('Quick Answer (TLDR box)');
-      if (!html.includes('About the Author')) missingMarkers.push('About the Author (bio block)');
-      if (!html.includes('BreadcrumbList')) missingMarkers.push('BreadcrumbList schema');
+      const missingMarkers = missingSeoMarkers(html);
       if (missingMarkers.length) {
         findings.push({
           severity: 'medium',

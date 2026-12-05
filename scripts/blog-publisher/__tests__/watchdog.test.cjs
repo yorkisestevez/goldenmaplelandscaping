@@ -166,8 +166,8 @@ describe('watchdog: SEO artifact checks', () => {
   test('checkPostRot also verifies SEO upgrade markers on auto-generated posts', () => {
     assert.ok(/seo_artifact_missing/.test(wdSrc),
       'checkPostRot must surface missing Quick Answer / About the Author / BreadcrumbList');
-    assert.ok(/Quick Answer/.test(wdSrc) && /About the Author/.test(wdSrc) && /BreadcrumbList/.test(wdSrc),
-      'all three SEO markers must be checked');
+    assert.ok(/missingSeoMarkers\(html\)/.test(wdSrc) && /require\('\.\/seo-markers\.cjs'\)/.test(wdSrc),
+      'checkPostRot must use the shared seo-markers check (behaviour pinned in seo-markers.test.cjs)');
   });
 });
 
