@@ -132,6 +132,7 @@ export default [
     route('resources/retaining-wall-permit-barrie', 'pages/blog/RetainingWallPermitBarrie.tsx'),
   route('resources/patio-heater-vs-firepit-vs-fireplace', 'pages/blog/PatioHeaterVsFirepitVsFireplace.tsx'),
   route('resources/how-to-read-landscape-quote', 'pages/blog/HowToReadLandscapeQuote.tsx'),
+  route('resources/stamped-concrete-vs-interlocking-barrie', 'pages/blog/StampedConcreteVsInterlockingBarrie.tsx'),
   
   // Locations
   route('locations/barrie', 'pages/locations/Barrie.tsx'),

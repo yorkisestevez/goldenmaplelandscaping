@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastRunAt": "2026-11-30T14:14:12.317807Z",
+  "lastRunAt": "2026-12-05T00:00:00.000Z",
   "usedTopicIds": [
     "auto-001",
     "auto-002",
@@ -32,10 +32,11 @@
     "auto-028",
     "auto-029",
     "auto-030",
-    "auto-031"
+    "auto-031",
+    "auto-032"
   ],
   "publishedSlugs": [],
-  "currentDraft": "how-to-read-landscape-quote",
+  "currentDraft": "stamped-concrete-vs-interlocking-barrie",
   "history": [
     {
       "topicId": "auto-001",
@@ -442,6 +443,22 @@
         "linkCount": 8,
         "hasTable": true,
         "numericCount": 6
+      },
+      "generatedBy": "claude-cloud-routine",
+      "mode": "draft-pr"
+    },
+    {
+      "topicId": "auto-032",
+      "slug": "stamped-concrete-vs-interlocking-barrie",
+      "at": "2026-12-05T00:00:00.000Z",
+      "validation": {
+        "ok": true,
+        "errors": [],
+        "priceIssues": [],
+        "wordCount": 3586,
+        "linkCount": 9,
+        "hasTable": true,
+        "numericCount": 13
       },
       "generatedBy": "claude-cloud-routine",
       "mode": "draft-pr"

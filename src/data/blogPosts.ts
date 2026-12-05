@@ -15,7 +15,15 @@ export interface BlogPostMeta {
 }
 
 export const BLOG_POSTS: BlogPostMeta[] = [
-    {
+      {
+    slug: "stamped-concrete-vs-interlocking-barrie",
+    title: "Stamped Concrete vs. Interlocking: The Honest Trade-Offs in Barrie's Climate",
+    excerpt: "Real trade-offs between stamped concrete and interlocking for Barrie's climate: upfront cost, freeze-thaw cracking, repair difficulty, and when each makes sense.",
+    category: "Materials",
+    readTime: "9 min",
+    image: "/images/projects/paver-driveway.JPG",
+  },
+  {
     slug: "how-to-read-landscape-quote",
     title: "How to Read a Landscape Contractor Quote (Line by Line)",
     excerpt: "What every line in a landscape contractor quote means — excavation, base materials, paving product names, labour and equipment — before you sign anything.",
