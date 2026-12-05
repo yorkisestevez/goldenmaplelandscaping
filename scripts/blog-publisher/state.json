@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastRunAt": "2026-11-09T14:04:00.000Z",
+  "lastRunAt": "2026-11-30T14:14:12.317807Z",
   "usedTopicIds": [
     "auto-001",
     "auto-002",
@@ -28,13 +28,14 @@
     "auto-024",
     "auto-025",
     "auto-026",
-        "auto-027",
+    "auto-027",
     "auto-028",
-        "auto-029",
-    "auto-030"
+    "auto-029",
+    "auto-030",
+    "auto-031"
   ],
   "publishedSlugs": [],
-  "currentDraft": "patio-heater-vs-firepit-vs-fireplace",
+  "currentDraft": "how-to-read-landscape-quote",
   "history": [
     {
       "topicId": "auto-001",
@@ -391,10 +392,59 @@
       },
       "generatedBy": "muse-autopilot"
     },
-        {"topicId":"auto-027","slug":"outdoor-kitchen-gas-electrical-ontario","at":"2026-10-26T13:51:00.000Z","validation":{"ok":true},"generatedBy":"muse-autopilot"},
-    {"topicId":"auto-028","slug":"porcelain-vs-concrete-pavers-barrie","at":"2026-11-02T15:27:00.000Z","validation":{"ok":true},"generatedBy":"muse-autopilot"},
-        {"topicId":"auto-029","slug":"retaining-wall-permit-barrie","at":"2026-11-09T14:04:00.000Z","validation":{"ok":true},"generatedBy":"muse-autopilot"},
-    {"topicId":"auto-030","slug":"patio-heater-vs-firepit-vs-fireplace","at":"2026-11-09T14:08:29.000Z","validation":{"ok":true},"generatedBy":"claude-cloud-routine","mode":"draft-pr","humanizedAt":"2026-11-12"}
+    {
+      "topicId": "auto-027",
+      "slug": "outdoor-kitchen-gas-electrical-ontario",
+      "at": "2026-10-26T13:51:00.000Z",
+      "validation": {
+        "ok": true
+      },
+      "generatedBy": "muse-autopilot"
+    },
+    {
+      "topicId": "auto-028",
+      "slug": "porcelain-vs-concrete-pavers-barrie",
+      "at": "2026-11-02T15:27:00.000Z",
+      "validation": {
+        "ok": true
+      },
+      "generatedBy": "muse-autopilot"
+    },
+    {
+      "topicId": "auto-029",
+      "slug": "retaining-wall-permit-barrie",
+      "at": "2026-11-09T14:04:00.000Z",
+      "validation": {
+        "ok": true
+      },
+      "generatedBy": "muse-autopilot"
+    },
+    {
+      "topicId": "auto-030",
+      "slug": "patio-heater-vs-firepit-vs-fireplace",
+      "at": "2026-11-09T14:08:29.000Z",
+      "validation": {
+        "ok": true
+      },
+      "generatedBy": "claude-cloud-routine",
+      "mode": "draft-pr",
+      "humanizedAt": "2026-11-12"
+    },
+    {
+      "topicId": "auto-031",
+      "slug": "how-to-read-landscape-quote",
+      "at": "2026-11-30T14:14:12.317807Z",
+      "validation": {
+        "ok": true,
+        "errors": [],
+        "priceIssues": [],
+        "wordCount": 2772,
+        "linkCount": 8,
+        "hasTable": true,
+        "numericCount": 6
+      },
+      "generatedBy": "claude-cloud-routine",
+      "mode": "draft-pr"
+    }
   ]
-  
 }
